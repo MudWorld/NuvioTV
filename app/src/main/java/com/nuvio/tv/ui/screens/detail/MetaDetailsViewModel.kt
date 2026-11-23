@@ -1578,9 +1578,15 @@ class MetaDetailsViewModel @Inject constructor(
             val episodes = if (needsEpisodes) {
                 async(Dispatchers.IO) {
                     val seasonNumbers = meta.videos.mapNotNull { it.season }.distinct()
-                    tmdbMetadataService.fetchEpisodeEnrichment(
+                    val byNumber = tmdbMetadataService.fetchEpisodeEnrichment(
                         tmdbId = tmdbId,
                         seasonNumbers = seasonNumbers,
+                        language = settings.language
+                    )
+                    tmdbMetadataService.withAirDateAlignment(
+                        tmdbId = tmdbId,
+                        videos = meta.videos,
+                        byNumber = byNumber,
                         language = settings.language
                     )
                 }

@@ -329,6 +329,7 @@ data class TmdbVideoResult(
 @JsonClass(generateAdapter = true)
 data class TmdbDetailsResponse(
     @Json(name = "id") val id: Int,
+    @Json(name = "number_of_seasons") val numberOfSeasons: Int? = null,
     @Json(name = "title") val title: String? = null,
     @Json(name = "name") val name: String? = null,
     @Json(name = "original_title") val originalTitle: String? = null,
