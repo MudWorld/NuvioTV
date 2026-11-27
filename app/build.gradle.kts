@@ -188,7 +188,7 @@ android {
             // WatchParty: own app id so it never replaces or mixes with an installed Nuvio.
             applicationId = "space.mudworld.watchparty.androidtv"
             // WatchParty build number: the in-app updater compares it with the server's latest.json.
-            val watchPartyBuild = 13
+            val watchPartyBuild = 14
             versionCode = 1100 + watchPartyBuild
             versionName = "WatchParty Build $watchPartyBuild"
             buildConfigField("int", "WATCHPARTY_BUILD", "$watchPartyBuild")

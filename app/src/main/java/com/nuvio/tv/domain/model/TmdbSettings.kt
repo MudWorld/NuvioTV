@@ -1,11 +1,12 @@
 package com.nuvio.tv.domain.model
 
 data class TmdbSettings(
-    val enabled: Boolean = false,
+    // WatchParty: TMDB on and German by default, so new profiles and fresh installs show German episodes.
+    val enabled: Boolean = true,
     val modernHomeEnabled: Boolean = false,
     val enrichContinueWatching: Boolean = true,
-    // TMDB language preference (ISO-639-1, default English)
-    val language: String = "en",
+    // TMDB language preference (ISO-639-1, WatchParty default German)
+    val language: String = "de",
     // Group: Artwork (logo, backdrop)
     val useArtwork: Boolean = true,
     // Group: Basic Info (description, genres, rating)
