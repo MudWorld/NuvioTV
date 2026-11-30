@@ -75,6 +75,8 @@ object WatchPartyExtras {
     fun init(context: Context) {
         appContext = context.applicationContext
         prefs = appContext.getSharedPreferences("watchparty_extras", Context.MODE_PRIVATE)
+        com.nuvio.tv.core.player.SourcePreferences.init(appContext)
+        com.nuvio.tv.core.tmdb.LocalizedTitles.init(appContext)
         _providersDown.value = prefs.getString(KeyDown, "").orEmpty().split(',').filter { it.isNotBlank() }.toSet()
         _diagnosticsEnabled.value = prefs.getBoolean(KeyDiagnostics, false)
         val previous = Thread.getDefaultUncaughtExceptionHandler()

@@ -392,6 +392,7 @@ class StreamScreenViewModel @Inject constructor(
     }
 
     private fun loadStreams(forceRefresh: Boolean = false) {
+        com.nuvio.tv.core.player.SourcePreferences.activeSeriesKey = contentId ?: videoId.substringBefore(':')
         streamRepository.setLocalPluginSearchPaused(false)
         streamLoadScope?.cancel()
         streamLoadScope = null
@@ -1347,6 +1348,7 @@ class StreamScreenViewModel @Inject constructor(
                     videoSize = result.videoSize ?: basePlaybackInfo.videoSize
                 )
                 StreamSidecarSubtitles.set(result.url, stream.subtitles)
+                com.nuvio.tv.core.player.SourcePreferences.record(contentId ?: videoId.substringBefore(':'), stream)
                 // Save resolved URL to cache for reuse last link
                 if (!result.url.isNullOrBlank()) {
                     pendingCacheSaveJob = viewModelScope.launch {
@@ -1581,6 +1583,7 @@ class StreamScreenViewModel @Inject constructor(
             audioDelayLanguage = stream.behaviorHints?.audioDelayLanguage
         )
         StreamSidecarSubtitles.set(playbackUrlFor(playbackInfo), stream.subtitles)
+        com.nuvio.tv.core.player.SourcePreferences.record(contentId ?: videoId.substringBefore(':'), stream)
 
         val url = playbackInfo.url
         if (saveLastLink && !url.isNullOrBlank() && !playbackInfo.isExternal) {

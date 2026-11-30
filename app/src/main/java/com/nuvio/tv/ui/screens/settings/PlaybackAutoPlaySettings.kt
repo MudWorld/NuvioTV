@@ -105,6 +105,7 @@ internal fun PlaybackStreamSelectionSection(
         subtitle = null,
         value = when (settings.streamAutoPlayMode) {
             StreamAutoPlayMode.MANUAL -> stringResource(R.string.autoplay_mode_manual)
+            StreamAutoPlayMode.SMART -> "Automatisch (lernt Anbieter)"
             StreamAutoPlayMode.FIRST_STREAM -> stringResource(R.string.autoplay_mode_first)
             StreamAutoPlayMode.REGEX_MATCH -> stringResource(R.string.autoplay_mode_regex)
         },
@@ -459,6 +460,7 @@ private fun StreamAutoPlayModeDialog(
 ) {
     val options = listOf(
         SettingsPickerOption(StreamAutoPlayMode.MANUAL, stringResource(R.string.autoplay_mode_manual), stringResource(R.string.autoplay_mode_manual_desc)),
+        SettingsPickerOption(StreamAutoPlayMode.SMART, "Automatisch (lernt Anbieter)", "Nimmt den Anbieter, den du bei der Serie nutzt, sonst deine meistgenutzten Anbieter, MP4 vor HLS."),
         SettingsPickerOption(StreamAutoPlayMode.FIRST_STREAM, stringResource(R.string.autoplay_mode_first), stringResource(R.string.autoplay_mode_first_desc)),
         SettingsPickerOption(StreamAutoPlayMode.REGEX_MATCH, stringResource(R.string.autoplay_mode_regex), stringResource(R.string.autoplay_mode_regex_desc))
     )

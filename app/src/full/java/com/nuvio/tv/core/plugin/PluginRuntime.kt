@@ -40,7 +40,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 private const val TAG = "PluginRuntime"
-private const val PLUGIN_TIMEOUT_MS = 60_000L
+// WatchParty: 30 s instead of 60 s, so a hanging provider does not hold up the search
+private const val PLUGIN_TIMEOUT_MS = 30_000L
 private const val MAX_FETCH_RESPONSE_BYTES = 1024 * 1024
 private const val MAX_FETCH_BODY_CHARS = 1024 * 1024
 @Singleton

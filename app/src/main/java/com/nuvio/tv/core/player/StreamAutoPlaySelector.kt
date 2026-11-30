@@ -119,6 +119,8 @@ object StreamAutoPlaySelector {
         return when (mode) {
             StreamAutoPlayMode.MANUAL -> null
             StreamAutoPlayMode.FIRST_STREAM -> candidateStreams.firstOrNull { isPlayable(it) }
+            // WatchParty: best link by what this profile watched (provider of the series, MP4 before HLS, part 1 first)
+            StreamAutoPlayMode.SMART -> SourcePreferences.rank(candidateStreams.filter { isPlayable(it) }).firstOrNull()
             StreamAutoPlayMode.REGEX_MATCH -> {
                 val pattern = regexPattern.trim()
  

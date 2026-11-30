@@ -57,7 +57,8 @@ private const val MAX_RESPONSE_SIZE = 5 * 1024 * 1024L
 // at 60s and returns partial links. This outer cap only fires if the runner hangs
 // outside of loadLinks (e.g. slow TMDB enrichment, slow search). Generous to avoid
 // cancelling the runner's coroutine before it can return accumulated links.
-private const val SCRAPER_TIMEOUT_MS = 120_000L
+// WatchParty: 40 s safety net around the 30 s plugin timeout
+private const val SCRAPER_TIMEOUT_MS = 40_000L
 private const val MANIFEST_SUFFIX = "/manifest.json"
 
 @Singleton
@@ -241,6 +242,22 @@ class PluginManager @Inject constructor(
     private val syncScope = kotlinx.coroutines.CoroutineScope(
         kotlinx.coroutines.SupervisorJob() + Dispatchers.IO
     )
+
+    init {
+        // WatchParty: repositories are fetched again in the background when older than 30 minutes, so plugin fixes
+        // reach the TV without the manual refresh button (before, the TV kept an old plugin for good).
+        syncScope.launch {
+            kotlinx.coroutines.delay(5_000L)
+            refreshStaleRepositories()
+        }
+    }
+
+    suspend fun refreshStaleRepositories(maxAgeMs: Long = 30 * 60 * 1000L) {
+        val now = System.currentTimeMillis()
+        runCatching { dataStore.repositories.first() }.getOrDefault(emptyList())
+            .filter { it.type == RepositoryType.NUVIO_JS && now - it.lastUpdated > maxAgeMs }
+            .forEach { repo -> refreshRepository(repo.id) }
+    }
 
     var isSyncingFromRemote = false
 

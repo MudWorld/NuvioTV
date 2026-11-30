@@ -741,6 +741,8 @@ private fun PlayerRuntimeController.persistSelectedStreamForReuse(
     url: String,
     headers: Map<String, String>
 ) {
+    // WatchParty: learn the provider/format of every stream the player switches to
+    com.nuvio.tv.core.player.SourcePreferences.record(contentId, stream)
     if (!streamReuseLastLinkEnabled || stream.serverTarget != null) return
 
     val key = streamCacheKey ?: return
@@ -1859,6 +1861,9 @@ internal fun PlayerRuntimeController.playNextEpisode(userInitiated: Boolean = fa
         if (userInitiated) partyBlocksControl()
         return
     }
+    // WatchParty: an episode split for German TV ("Teil 1/2") goes on with its next part, not the next episode
+    if (continueWithNextSplitPart()) return
+    com.nuvio.tv.core.player.SourcePreferences.activeSeriesKey = contentId
     val nextVideo = nextEpisodeVideo ?: return
     val type = contentType ?: return
     nextEpisodePreloadTriggered = false
@@ -2244,4 +2249,38 @@ private fun PlayerRuntimeController.playNextCloudLibraryFile(
             }
         }
     }
+}
+
+
+/**
+ * WatchParty: episodes split for German TV come as "Teil 1/2" and "Teil 2/2" from the Aniworld/Serienstream plugins.
+ * At the end of part 1 the next part of the same episode plays (same hoster if possible, from the start) before the
+ * next episode. Returns false when the playing stream is not a part with a successor.
+ */
+internal fun PlayerRuntimeController.continueWithNextSplitPart(): Boolean {
+    val currentName = _uiState.value.currentStreamName
+    val label = com.nuvio.tv.core.player.SourcePreferences.nextPartLabel(currentName) ?: return false
+    val currentHost = currentName?.substringAfterLast(" · ")
+    scope.launch {
+        loadSourceStreams(forceRefresh = false)
+        val started = System.currentTimeMillis()
+        var chosen: Stream? = null
+        while (System.currentTimeMillis() - started < 40_000L) {
+            val state = _uiState.value
+            val candidates = state.sourceAllStreams.filter { stream ->
+                stream.name.orEmpty().contains(label) && !stream.getStreamUrl().isNullOrBlank()
+            }
+            val best = candidates.maxByOrNull { stream ->
+                (if (currentHost != null && stream.name.orEmpty().substringAfterLast(" · ") == currentHost) 2 else 0) +
+                    (if (com.nuvio.tv.core.player.SourcePreferences.format(stream) ==
+                            com.nuvio.tv.core.player.SourcePreferences.Format.MP4) 1 else 0)
+            }
+            if (best != null && !state.isLoadingSourceStreams) { chosen = best; break }
+            if (best == null && !state.isLoadingSourceStreams && System.currentTimeMillis() - started > 3_000L) break
+            delay(400L)
+        }
+        val part = chosen
+        if (part != null) switchToSourceStream(part) else showSourcesPanel()
+    }
+    return true
 }

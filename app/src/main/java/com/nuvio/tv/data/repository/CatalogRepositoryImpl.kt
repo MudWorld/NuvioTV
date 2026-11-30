@@ -81,6 +81,16 @@ class CatalogRepositoryImpl @Inject constructor(
                     .withCustomPosterUrls(
                         com.nuvio.tv.core.poster.patternForScreen(posterPattern, posterScreen, enabledScreens)
                     )
+                // WatchParty: German names from TMDB, and TMDB's German search first for a search request
+                val localized = com.nuvio.tv.core.tmdb.LocalizedTitles.localize(items)
+                val searchQuery = extraArgs["search"]
+                val shownItems = if (!searchQuery.isNullOrBlank() && skip == 0) {
+                    val hits = com.nuvio.tv.core.tmdb.LocalizedTitles.search(searchQuery, type)
+                    hits.map { hit -> localized.firstOrNull { it.id == hit.id } ?: hit } +
+                        localized.filter { item -> hits.none { it.id == item.id } }
+                } else {
+                    localized
+                }
                 Log.d(
                     TAG,
                     "Catalog fetch success addonId=$addonId type=$type catalogId=$catalogId items=${items.size}"
@@ -94,7 +104,7 @@ class CatalogRepositoryImpl @Inject constructor(
                     catalogName = catalogName,
                     type = ContentType.fromString(type),
                     rawType = type,
-                    items = items,
+                    items = shownItems,
                     isLoading = false,
                     hasMore = supportsSkip && rawItemCount > 0,
                     currentPage = if (skipStep > 0) skip / skipStep else 0,
