@@ -311,16 +311,20 @@ class PluginManager @Inject constructor(
         scrapers,
         pluginsEnabled,
         repositories,
-        com.nuvio.tv.watchparty.WatchPartyExtras.providersDown
-    ) { scraperList, enabled, repos, _ ->
-        // WatchParty: German Providers that failed two nightly server checks in a row are skipped.
+        com.nuvio.tv.watchparty.WatchPartyExtras.providersDown,
+        com.nuvio.tv.watchparty.WatchPartyLanguagePrefs.mode
+    ) { scraperList, enabled, repos, _, sourceMode ->
+        // WatchParty: German Providers that failed two nightly server checks in a row are skipped,
+        // and scrapers are filtered by the device-local source language mode (DE / EN / Both).
         val repoUrls = repos.associate { it.id to it.url }
         if (enabled) {
             scraperList.filter {
-                it.enabled && !com.nuvio.tv.watchparty.WatchPartyExtras.isProviderDown(
-                    scraperId = it.id.substringAfterLast(':'),
-                    repositoryUrl = repoUrls[it.repositoryId].orEmpty()
-                )
+                it.enabled &&
+                    com.nuvio.tv.watchparty.WatchPartyLanguagePrefs.matchesScraper(it.contentLanguage, sourceMode) &&
+                    !com.nuvio.tv.watchparty.WatchPartyExtras.isProviderDown(
+                        scraperId = it.id.substringAfterLast(':'),
+                        repositoryUrl = repoUrls[it.repositoryId].orEmpty()
+                    )
             }
         } else {
             emptyList()

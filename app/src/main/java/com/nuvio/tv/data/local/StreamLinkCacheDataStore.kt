@@ -26,7 +26,8 @@ data class CachedStreamLink(
     val contentLanguage: String? = null,
     val year: String? = null,
     val audioDelayMs: Int? = null,
-    val audioDelayLanguage: String? = null
+    val audioDelayLanguage: String? = null,
+    val sourceLanguageMode: String? = null
 )
 
 @Singleton
@@ -56,7 +57,8 @@ class StreamLinkCacheDataStore @Inject constructor(
         contentLanguage: String? = null,
         year: String? = null,
         audioDelayMs: Int? = null,
-        audioDelayLanguage: String? = null
+        audioDelayLanguage: String? = null,
+        sourceLanguageMode: String? = com.nuvio.tv.watchparty.WatchPartyLanguagePrefs.effectiveMode().code
     ) {
         val payload = JSONObject().apply {
             put("url", url)
@@ -74,6 +76,7 @@ class StreamLinkCacheDataStore @Inject constructor(
             year?.let { put("year", it) }
             audioDelayMs?.let { put("audioDelayMs", it) }
             audioDelayLanguage?.let { put("audioDelayLanguage", it) }
+            sourceLanguageMode?.let { put("sourceLanguageMode", it) }
         }.toString()
 
         store().edit { prefs ->
@@ -86,12 +89,16 @@ class StreamLinkCacheDataStore @Inject constructor(
 
         val key = cachePrefKey(contentKey)
         val raw = store().data.first()[key] ?: return null
+        val activeSourceMode = com.nuvio.tv.watchparty.WatchPartyLanguagePrefs.effectiveMode().code
 
         val parsed = runCatching {
             val json = JSONObject(raw)
             val cachedAtMs = json.optLong("cachedAtMs", 0L)
             val age = System.currentTimeMillis() - cachedAtMs
             if (cachedAtMs <= 0L || age > maxAgeMs) return@runCatching null
+
+            val savedSourceMode = json.optString("sourceLanguageMode", "").ifBlank { null }
+            if (savedSourceMode != activeSourceMode) return@runCatching null
 
             val headersJson = json.optJSONObject("headers")
             val headers = buildMap {
@@ -129,7 +136,8 @@ class StreamLinkCacheDataStore @Inject constructor(
                 contentLanguage = json.optString("contentLanguage", "").ifBlank { null },
                 year = json.optString("year", "").ifBlank { null },
                 audioDelayMs = if (json.has("audioDelayMs")) json.optInt("audioDelayMs") else null,
-                audioDelayLanguage = json.optString("audioDelayLanguage", "").ifBlank { null }
+                audioDelayLanguage = json.optString("audioDelayLanguage", "").ifBlank { null },
+                sourceLanguageMode = savedSourceMode
             )
         }.getOrNull()
 

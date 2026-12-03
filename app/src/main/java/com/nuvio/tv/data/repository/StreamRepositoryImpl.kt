@@ -106,6 +106,7 @@ class StreamRepositoryImpl @Inject constructor(
         val requestKey = buildStreamSearchRequestKey(sourceConfiguration, type, videoId, season, episode)
         // WatchParty: the stream list and every auto-play path read this flow, so filtering here covers them all
         val languageFilter = StreamLanguageFilter.fromStorage(playerSettingsDataStore.playerSettings.first().streamLanguageFilter)
+        val sourceMode = com.nuvio.tv.watchparty.WatchPartyLanguagePrefs.effectiveMode()
 
         emitAll(
             streamSearchSessions.observe(
@@ -125,7 +126,7 @@ class StreamRepositoryImpl @Inject constructor(
                     serverSources = serverStreams.sources(type, videoId, season, episode, forceRefresh)
                 )
             }.map { result ->
-                if (result is NetworkResult.Success) NetworkResult.Success(StreamLanguageClassifier.apply(result.data, languageFilter)) else result
+                if (result is NetworkResult.Success) NetworkResult.Success(StreamLanguageClassifier.apply(result.data, languageFilter, sourceMode)) else result
             }
         )
     }
@@ -138,7 +139,11 @@ class StreamRepositoryImpl @Inject constructor(
     ): List<AddonStreams>? = streamSearchSessions.peek(
         buildStreamSearchRequestKey(captureSourceConfiguration(), type, videoId, season, episode)
     )?.let { cached ->
-        StreamLanguageClassifier.apply(cached, StreamLanguageFilter.fromStorage(playerSettingsDataStore.playerSettings.first().streamLanguageFilter))
+        StreamLanguageClassifier.apply(
+            cached,
+            StreamLanguageFilter.fromStorage(playerSettingsDataStore.playerSettings.first().streamLanguageFilter),
+            com.nuvio.tv.watchparty.WatchPartyLanguagePrefs.effectiveMode()
+        )
     }
 
     private fun buildStreamSearchRequestKey(
@@ -163,7 +168,7 @@ class StreamRepositoryImpl @Inject constructor(
                 .withoutRawCredentials()
                 .toString(),
             serverRevision = serverStreams.revision
-        )
+        ) + "|sourceLang=${com.nuvio.tv.watchparty.WatchPartyLanguagePrefs.effectiveMode().code}"
     )
 
     private suspend fun captureSourceConfiguration(): StreamSourceConfigurationSnapshot {

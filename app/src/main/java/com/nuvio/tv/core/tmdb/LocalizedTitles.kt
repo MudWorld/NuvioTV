@@ -28,41 +28,55 @@ import java.net.URLEncoder
  */
 object LocalizedTitles {
     private const val TAG = "LocalizedTitles"
-    private const val LANGUAGE = "de-DE"
     private const val PREFS = "watchparty_localized_titles"
-    private const val KEY = "titles_de_v1"
     private const val MAX_CACHE = 6000
     private val requests = Semaphore(12)
     private var prefs: SharedPreferences? = null
     private var cache: MutableMap<String, String>? = null
+    private var cacheLang: String? = null
 
     fun init(context: Context) {
         prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     }
 
+    @Synchronized
+    fun clearMemoryCache() {
+        cache = null
+        cacheLang = null
+    }
+
     private val apiKey: String get() = BuildConfig.TMDB_API_KEY
 
+    private fun activeLanguageTag(): String =
+        com.nuvio.tv.watchparty.WatchPartyLanguagePrefs.effectiveTmdbLocale()
+
+    private fun prefKeyFor(langTag: String): String =
+        if (langTag.startsWith("en", ignoreCase = true)) "titles_en_v1" else "titles_de_v1"
+
     @Synchronized
-    private fun cacheMap(): MutableMap<String, String> {
-        cache?.let { return it }
+    private fun cacheMap(langTag: String): MutableMap<String, String> {
+        if (cacheLang == langTag) {
+            cache?.let { return it }
+        }
         val map = mutableMapOf<String, String>()
-        prefs?.getString(KEY, null)?.let { raw ->
+        prefs?.getString(prefKeyFor(langTag), null)?.let { raw ->
             runCatching {
                 val json = JSONObject(raw)
                 json.keys().forEach { k -> map[k] = json.getString(k) }
             }
         }
         cache = map
+        cacheLang = langTag
         return map
     }
 
     @Synchronized
-    private fun store(updates: Map<String, String>) {
+    private fun store(langTag: String, updates: Map<String, String>) {
         if (updates.isEmpty()) return
-        val map = cacheMap()
+        val map = cacheMap(langTag)
         map.putAll(updates)
         if (map.size > MAX_CACHE) map.keys.take(map.size - MAX_CACHE).toList().forEach(map::remove)
-        prefs?.edit()?.putString(KEY, JSONObject(map as Map<*, *>).toString())?.apply()
+        prefs?.edit()?.putString(prefKeyFor(langTag), JSONObject(map as Map<*, *>).toString())?.apply()
     }
 
     private fun lookupKey(item: MetaPreview): String? {
@@ -78,17 +92,18 @@ object LocalizedTitles {
 
     suspend fun localize(items: List<MetaPreview>): List<MetaPreview> {
         if (apiKey.isBlank() || items.isEmpty()) return items
-        val known = cacheMap().toMap()
+        val langTag = activeLanguageTag()
+        val known = cacheMap(langTag).toMap()
         val missing = items.mapNotNull(::lookupKey).distinct().filter { it !in known }
         val fetched = if (missing.isEmpty()) emptyMap() else withContext(Dispatchers.IO) {
             coroutineScope {
-                missing.map { key -> async { requests.withPermit { key to fetchTitle(key) } } }
+                missing.map { key -> async { requests.withPermit { key to fetchTitle(key, langTag) } } }
                     .awaitAll()
                     .mapNotNull { (key, title) -> title?.let { key to it } }
                     .toMap()
             }
         }
-        store(fetched)
+        store(langTag, fetched)
         val all = known + fetched
         return items.map { item ->
             val title = lookupKey(item)?.let(all::get)
@@ -96,28 +111,29 @@ object LocalizedTitles {
         }
     }
 
-    private fun fetchTitle(key: String): String? = runCatching {
+    private fun fetchTitle(key: String, langTag: String): String? = runCatching {
         val type = key.substringBefore(':')
         val id = key.substringAfter(':')
         if (id.startsWith("tmdb:")) {
-            val json = get("https://api.themoviedb.org/3/$type/${id.removePrefix("tmdb:")}?api_key=$apiKey&language=$LANGUAGE")
+            val json = get("https://api.themoviedb.org/3/$type/${id.removePrefix("tmdb:")}?api_key=$apiKey&language=$langTag")
             json.optString("title").ifBlank { json.optString("name") }
         } else {
-            val json = get("https://api.themoviedb.org/3/find/$id?api_key=$apiKey&external_source=imdb_id&language=$LANGUAGE")
+            val json = get("https://api.themoviedb.org/3/find/$id?api_key=$apiKey&external_source=imdb_id&language=$langTag")
             val first = listOf(if (type == "movie") "movie_results" else "tv_results", "movie_results", "tv_results")
                 .firstNotNullOfOrNull { field -> json.optJSONArray(field)?.optJSONObject(0) }
             first?.let { it.optString("title").ifBlank { it.optString("name") } }
         }
     }.onFailure { Log.d(TAG, "no title for $key: ${it.message}") }.getOrNull()?.trim()?.takeIf { it.isNotEmpty() }
 
-    /** TMDB's German search for an add-on search request ("movie" or "series"), with IMDb ids where TMDB has one. */
+    /** TMDB's localized search for an add-on search request ("movie" or "series"), with IMDb ids where TMDB has one. */
     suspend fun search(query: String, type: String): List<MetaPreview> {
         if (apiKey.isBlank()) return emptyList()
         val q = query.trim().takeIf { it.length >= 2 } ?: return emptyList()
         val tmdbType = when (type.lowercase()) { "movie" -> "movie"; "series", "tv" -> "tv"; else -> return emptyList() }
+        val langTag = activeLanguageTag()
         return withContext(Dispatchers.IO) {
             val results = runCatching {
-                get("https://api.themoviedb.org/3/search/$tmdbType?api_key=$apiKey&language=$LANGUAGE&include_adult=false&query=" +
+                get("https://api.themoviedb.org/3/search/$tmdbType?api_key=$apiKey&language=$langTag&include_adult=false&query=" +
                     URLEncoder.encode(q, "UTF-8")).optJSONArray("results")
             }.getOrNull() ?: return@withContext emptyList()
             val entries = (0 until minOf(results.length(), 12)).mapNotNull { results.optJSONObject(it) }
@@ -151,7 +167,7 @@ object LocalizedTitles {
                     }
                 }.awaitAll().filterNotNull()
             }
-            store(previews.mapNotNull { p -> lookupKey(p)?.let { it to p.name } }.toMap())
+            store(langTag, previews.mapNotNull { p -> lookupKey(p)?.let { it to p.name } }.toMap())
             previews
         }
     }

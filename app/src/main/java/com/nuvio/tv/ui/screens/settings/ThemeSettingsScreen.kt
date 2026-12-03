@@ -105,6 +105,7 @@ fun ThemeSettingsContent(
     val appIconState by viewModel.appIconState.collectAsStateWithLifecycle()
     var showFontDialog by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
+    var showSourceLanguageDialog by remember { mutableStateOf(false) }
     var showAppIconDialog by remember { mutableStateOf(false) }
     var showCustomThemeDialog by remember(uiState.customThemeGradientEnabled) { mutableStateOf(false) }
     var restoreCustomThemeFocus by remember { mutableStateOf(false) }
@@ -114,15 +115,11 @@ fun ThemeSettingsContent(
 
     val strLanguageSystem = stringResource(R.string.appearance_language_system)
     val supportedLocales = remember(strLanguageSystem) {
-        val tags = listOf(
-            "en", "ru", "ar", "bg", "bs", "da", "de", "el", "es", "es-419", "hu", "fr", "in", "it",
-            "no", "pl", "pt-PT", "pt-BR", "tr", "uk", "cs", "sk", "sl", "sq", "sr-Latn", "sv", "ta", "ro", "ja",
-            "nl", "vi", "hi", "lt", "he", "zh-CN", "zh-TW", "bn", "hr"
+        listOf(
+            null to strLanguageSystem,
+            "de" to "Deutsch",
+            "en" to "English",
         )
-        listOf(null to strLanguageSystem) + tags.map { tag ->
-            val locale = Locale.forLanguageTag(tag)
-            tag to locale.getDisplayName(locale).replaceFirstChar { it.uppercase() }
-        }.sortedBy { it.second }
     }
     var selectedTag by remember {
         mutableStateOf(
@@ -130,11 +127,12 @@ fun ThemeSettingsContent(
                 .getString("locale_tag", null)?.takeIf { it.isNotEmpty() }
         )
     }
+    val sourceLanguageMode by com.nuvio.tv.watchparty.WatchPartyLanguagePrefs.mode.collectAsStateWithLifecycle()
     val currentLocaleName = supportedLocales.firstOrNull { it.first == selectedTag }?.second ?: stringResource(R.string.appearance_language_system)
     val strRestartHint = stringResource(R.string.appearance_language_restart_hint)
 
-    LaunchedEffect(pendingLanguageRestart, showLanguageDialog) {
-        if (pendingLanguageRestart && !showLanguageDialog) {
+    LaunchedEffect(pendingLanguageRestart, showLanguageDialog, showSourceLanguageDialog) {
+        if (pendingLanguageRestart && !showLanguageDialog && !showSourceLanguageDialog) {
             // Let the dialog window detach before recreating the Activity to avoid focus/window ANRs.
             delay(150)
             context.findActivity()?.recreate()
@@ -327,6 +325,12 @@ fun ThemeSettingsContent(
                     value = currentLocaleName,
                     onClick = { showLanguageDialog = true }
                 )
+                SettingsActionRow(
+                    title = "Stream-Quellen (Sprache)",
+                    subtitle = "Nur auf diesem Gerät – trennt deutsche und englische Quellen",
+                    value = sourceLanguageMode.label,
+                    onClick = { showSourceLanguageDialog = true }
+                )
             }
         }
         SettingsVerticalScrollIndicators(state = themeScrollState)
@@ -374,6 +378,7 @@ fun ThemeSettingsContent(
                 context.getSharedPreferences("app_locale", android.content.Context.MODE_PRIVATE)
                     .edit().putString("locale_tag", newTag).apply()
                 LocaleCache.localeTag = newTag
+                com.nuvio.tv.watchparty.WatchPartyLanguagePrefs.syncFromAppLocale(context, tag)
                 selectedTag = tag
                 showLanguageDialog = false
                 if (previousTag != tag) {
@@ -383,6 +388,27 @@ fun ThemeSettingsContent(
             onDismiss = { showLanguageDialog = false },
             width = 400.dp,
             maxHeight = 280.dp
+        )
+    }
+
+    if (showSourceLanguageDialog) {
+        SettingsSingleChoiceDialog(
+            title = "Stream-Quellen (Sprache)",
+            options = com.nuvio.tv.watchparty.SourceLanguageMode.entries.map { mode ->
+                SettingsPickerOption(mode, mode.label)
+            },
+            selectedValue = sourceLanguageMode,
+            onOptionSelected = { mode ->
+                val localeChanged = com.nuvio.tv.watchparty.WatchPartyLanguagePrefs.setSourceLanguageMode(context, mode)
+                if (localeChanged) {
+                    selectedTag = LocaleCache.localeTag.takeIf { it.isNotEmpty() }
+                    pendingLanguageRestart = true
+                }
+                showSourceLanguageDialog = false
+            },
+            onDismiss = { showSourceLanguageDialog = false },
+            width = 420.dp,
+            maxHeight = 260.dp
         )
     }
 

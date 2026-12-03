@@ -96,6 +96,7 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
         val tag = getSharedPreferences("app_locale", Context.MODE_PRIVATE)
             .getString("locale_tag", null)
         LocaleCache.localeTag = tag ?: ""
+        com.nuvio.tv.watchparty.WatchPartyLanguagePrefs.init(this)
     }
 
     override fun newImageLoader(context: android.content.Context): ImageLoader {
