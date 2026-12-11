@@ -1349,6 +1349,7 @@ class StreamScreenViewModel @Inject constructor(
                 )
                 StreamSidecarSubtitles.set(result.url, stream.subtitles)
                 com.nuvio.tv.core.player.SourcePreferences.record(contentId ?: videoId.substringBefore(':'), stream)
+                com.nuvio.tv.core.sync.SourceHistoryService.instance?.noteStarted(stream)
                 // Save resolved URL to cache for reuse last link
                 if (!result.url.isNullOrBlank()) {
                     pendingCacheSaveJob = viewModelScope.launch {
@@ -1584,6 +1585,7 @@ class StreamScreenViewModel @Inject constructor(
         )
         StreamSidecarSubtitles.set(playbackUrlFor(playbackInfo), stream.subtitles)
         com.nuvio.tv.core.player.SourcePreferences.record(contentId ?: videoId.substringBefore(':'), stream)
+        com.nuvio.tv.core.sync.SourceHistoryService.instance?.noteStarted(stream)
 
         val url = playbackInfo.url
         if (saveLastLink && !url.isNullOrBlank() && !playbackInfo.isExternal) {

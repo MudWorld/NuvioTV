@@ -48,6 +48,8 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
     @Inject lateinit var imagePerformancePreferences: ImagePerformancePreferences
     @Inject lateinit var simklAnimeIdPreferenceHolder: SimklAnimeIdPreferenceHolder
     @Inject lateinit var serverUserStateProjection: ServerUserStateProjection
+    // WatchParty: creates the singleton so the player and source list can reach it (cross-device source history)
+    @Inject lateinit var sourceHistoryService: com.nuvio.tv.core.sync.SourceHistoryService
 
     companion object {
         /**

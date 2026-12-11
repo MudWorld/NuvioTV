@@ -896,6 +896,8 @@ internal fun PlayerRuntimeController.saveWatchProgressInternal(position: Long, d
 
     val progress = currentWatchProgress(parentContentId, parentContentType, position, duration, System.currentTimeMillis())
         .copy(progressPercent = fallbackPercent)
+    // WatchParty: the source started from the list played 20 s -> cross-device source history
+    com.nuvio.tv.core.sync.SourceHistoryService.instance?.confirmPlaying(parentContentId, currentSeason, currentEpisode)
 
     scope.launch(kotlinx.coroutines.NonCancellable) {
         try {

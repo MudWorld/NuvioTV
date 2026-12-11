@@ -27,6 +27,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -473,6 +475,11 @@ fun StreamScreen(
                     availableAddons = uiState.availableAddons,
                     sourceChips = uiState.sourceChips,
                     selectedAddonFilter = uiState.selectedAddonFilter,
+                    historyContentId = uiState.videoId.takeIf { it.isNotBlank() }?.let { id ->
+                        if (uiState.season != null && uiState.episode != null) id.split(':').dropLast(2).joinToString(":") else id
+                    },
+                    historySeason = uiState.season,
+                    historyEpisode = uiState.episode,
                     showFileSizeBadges = streamBadgeSettings.showFileSizeBadges,
                     showAddonLogo = streamBadgeSettings.showAddonLogo,
                     badgePlacement = streamBadgeSettings.badgePlacement,
@@ -786,7 +793,10 @@ private fun RightStreamSection(
     onRetry: () -> Unit,
     onExpandStreams: () -> Unit = {},
     hazeState: HazeState?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    historyContentId: String? = null,
+    historySeason: Int? = null,
+    historyEpisode: Int? = null,
 ) {
     val isRtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
     var enter by remember { mutableStateOf(false) }
@@ -929,6 +939,15 @@ private fun RightStreamSection(
                         )
                     }
                 }
+
+                // WatchParty: "Zuletzt genutzt" - sources this profile played for this title on any device
+                SourceHistoryRow(
+                    contentId = historyContentId,
+                    season = historySeason,
+                    episode = historyEpisode,
+                    streams = streams,
+                    onStreamSelected = onStreamSelected,
+                )
 
                 // Addon filter chips
                 Box(modifier = Modifier.height(NuvioTheme.spacing.huge)) {
@@ -1649,6 +1668,65 @@ internal fun PlayerChoiceDialog(
                                 .padding(horizontal = NuvioTheme.spacing.lg, vertical = 14.dp)
                                 .fillMaxWidth(),
                             textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+/** WatchParty: up to three sources this profile used for this title on any device; click plays the matching stream. */
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun SourceHistoryRow(
+    contentId: String?,
+    season: Int?,
+    episode: Int?,
+    streams: List<Stream>,
+    onStreamSelected: (Stream) -> Unit,
+) {
+    if (contentId.isNullOrBlank()) return
+    var entries by remember(contentId, season, episode) {
+        mutableStateOf<List<com.nuvio.tv.core.sync.SourceHistoryEntry>>(emptyList())
+    }
+    LaunchedEffect(contentId, season, episode) {
+        val loaded = com.nuvio.tv.core.sync.SourceHistoryService.instance?.load(contentId, season, episode).orEmpty()
+        entries = loaded.distinctBy { it.provider.lowercase() + "|" + it.streamName }.take(3)
+    }
+    if (entries.isEmpty()) return
+    Column(modifier = Modifier.padding(bottom = 8.dp)) {
+        Text(
+            text = "Zuletzt genutzt",
+            style = MaterialTheme.typography.labelMedium,
+            color = NuvioTheme.colors.TextSecondary,
+            modifier = Modifier.padding(bottom = 6.dp)
+        )
+        androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            entries.forEach { entry ->
+                val match = com.nuvio.tv.core.sync.SourceHistoryService.match(entry, streams)
+                val (title, info) = com.nuvio.tv.core.sync.SourceHistoryService.label(entry, season, episode)
+                Card(
+                    onClick = { match?.let(onStreamSelected) },
+                    modifier = Modifier
+                        .widthIn(max = 280.dp)
+                        .alpha(if (match != null) 1f else 0.45f),
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            color = NuvioTheme.colors.TextPrimary,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = info,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = NuvioTheme.colors.TextSecondary,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         )
                     }
                 }

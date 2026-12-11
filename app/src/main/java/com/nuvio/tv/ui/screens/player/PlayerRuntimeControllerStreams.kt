@@ -743,6 +743,7 @@ private fun PlayerRuntimeController.persistSelectedStreamForReuse(
 ) {
     // WatchParty: learn the provider/format of every stream the player switches to
     com.nuvio.tv.core.player.SourcePreferences.record(contentId, stream)
+    com.nuvio.tv.core.sync.SourceHistoryService.instance?.noteStarted(stream)
     if (!streamReuseLastLinkEnabled || stream.serverTarget != null) return
 
     val key = streamCacheKey ?: return
