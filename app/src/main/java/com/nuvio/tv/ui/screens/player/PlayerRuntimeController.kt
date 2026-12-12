@@ -258,6 +258,8 @@ class PlayerRuntimeController(
     fun getCurrentHeaders(): Map<String, String> = currentHeaders
 
     fun stopAndRelease() {
+        remoteBridgeJob?.cancel()
+        remoteBridgeJob = null
         leavePartyPlayback()
         // Cache counters only reach the card on a natural finish, so capture them when the user exits too.
         val diagnostics = lastPlaybackDiagnosticsForReport
@@ -458,6 +460,15 @@ class PlayerRuntimeController(
     internal var nextEpisodeAutoPlayJob: Job? = null
     internal var debridResolveJob: Job? = null
     internal var stillWatchingPromptJob: Job? = null
+    // WatchParty additions
+    internal var fillerLookupStarted: Boolean = false
+    internal var sleepTimerJob: Job? = null
+    internal var silentFallbackJob: Job? = null
+    internal val silentFallbackTried: MutableSet<String> = mutableSetOf()
+    internal var silentFallbackJumps: Int = 0
+    internal var silentFallbackLoadRequested: Boolean = false
+    internal var sleepTimerEndOfEpisode: Boolean = false
+    internal var remoteBridgeJob: Job? = null
     internal var startupLoadingReportJob: Job? = null
     internal var sourceStreamsJob: Job? = null
     internal var sourceBadgeJob: Job? = null
@@ -838,6 +849,12 @@ class PlayerRuntimeController(
         episodeStreamsScope = null
     }
 
+
+    // WatchParty: runs last so every field above is initialised
+    init {
+        startSilentFallbackWatcher()
+        startRemoteControlBridge()
+    }
 }
 
 internal fun PlayerRuntimeController.beginSwitchTraceSession(

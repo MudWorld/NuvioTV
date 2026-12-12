@@ -145,7 +145,7 @@ class StreamRepositoryPluginIsolationTest {
             listOf(PluginRepository(id = "repo", name = "Repository", url = "https://repo.example"))
         )
         coEvery { harness.tmdbService.ensureTmdbId("tt1341338", "movie") } returns "123"
-        every { harness.pluginManager.executeScrapersStreaming("123", "movie", null, null) } returns
+        every { harness.pluginManager.executeScrapersStreaming("123", "movie", null, null, any()) } returns
             flowOf(*scrapers.map { scraper ->
                 scraper to listOf(LocalScraperResult(
                     title = "Shared title",
@@ -191,6 +191,7 @@ class StreamRepositoryPluginIsolationTest {
 
         val pluginManager = mockk<PluginManager>(relaxed = true)
         every { pluginManager.enabledScrapers } returns flowOf(enabledScrapers)
+        coEvery { pluginManager.enabledScrapersFor(any()) } returns enabledScrapers
         every { pluginManager.pluginsEnabled } returns flowOf(enabledScrapers.isNotEmpty())
         every { pluginManager.groupStreamsByRepository } returns flowOf(false)
         every { pluginManager.repositories } returns flowOf(emptyList())
@@ -224,6 +225,9 @@ class StreamRepositoryPluginIsolationTest {
                 tmdbService = tmdbService,
                 debridStreamPresentation = presentation,
                 localDebridAvailabilityService = availability,
+                playerSettingsDataStore = mockk<com.nuvio.tv.data.local.PlayerSettingsDataStore> {
+                    every { playerSettings } returns flowOf(com.nuvio.tv.data.local.PlayerSettings())
+                },
                 serverStreams = mockk {
                     every { isNativeRequest(any()) } returns false
                     every { revision } returns 0

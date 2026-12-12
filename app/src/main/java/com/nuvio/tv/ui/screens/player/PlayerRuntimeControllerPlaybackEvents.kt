@@ -1931,6 +1931,8 @@ fun PlayerRuntimeController.onEvent(event: PlayerEvent) {
         }
         PlayerEvent.OnStillWatchingContinue -> onStillWatchingContinue()
         PlayerEvent.OnDismissStillWatchingPrompt -> onDismissStillWatchingPrompt()
+        is PlayerEvent.OnSetSleepTimer -> setSleepTimer(event.minutes)
+        is PlayerEvent.OnSelectSecondarySubtitleTrack -> selectSecondarySubtitleTrack(event.index)
         is PlayerEvent.OnSetSubtitleSize -> {
             scope.launch { playerSettingsDataStore.setSubtitleSize(event.size) }
         }

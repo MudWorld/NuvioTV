@@ -260,8 +260,33 @@ internal fun PlayerRuntimeController.recomputeNextEpisode(resetVisibility: Boole
         clearNextEpisodeAndCancelPostPlay()
         return
     }
+    // WatchParty: "Filler überspringen" (not in a watch party – everybody must land on the same episode)
+    val fillerRepo = com.nuvio.tv.watchparty.AnimeFillerRepository.instance
+    val fillerMetaId = contentId
+    val skipFiller = com.nuvio.tv.watchparty.WatchPartyPlayerPrefs.skipFiller.value &&
+        party.state.value.party == null && fillerRepo != null && !fillerMetaId.isNullOrBlank()
+    if (skipFiller && fillerRepo != null && fillerMetaId != null) {
+        val nextSeasons = metaVideos.mapNotNull { it.season }.filter { it >= season }.distinct().take(2)
+        val missing = nextSeasons.filter { s -> !fillerRepo.isLoaded(fillerMetaId, s) }
+        if (missing.isNotEmpty() && !fillerLookupStarted) {
+            fillerLookupStarted = true
+            scope.launch {
+                try {
+                    missing.forEach { s -> fillerRepo.kindsFor(fillerMetaId, s, metaVideos) }
+                } finally {
+                    fillerLookupStarted = false
+                }
+                recomputeNextEpisode(resetVisibility = false)
+            }
+        }
+    }
     val resolvedNext = episodeShufflePlayback.nextEpisode(
-        profileId, contentId.orEmpty(), metaVideos, season, episode, shuffleState
+        profileId, contentId.orEmpty(), metaVideos, season, episode, shuffleState,
+        skip = if (skipFiller && fillerRepo != null) {
+            { video -> com.nuvio.tv.watchparty.AnimeFillerRules.shouldSkip(fillerRepo.cachedKind(fillerMetaId, video)) }
+        } else {
+            null
+        }
     )
 
     nextEpisodeVideo = resolvedNext
@@ -417,6 +442,9 @@ internal fun PlayerRuntimeController.evaluatePostPlayOverlayVisibility(positionM
     if (!shouldShow) return
 
     if (_uiState.value.postPlayDismissedForCurrentEpisode) return
+
+    // WatchParty: sleep timer "Ende der Folge" stops here instead of playing on
+    if (consumeSleepTimerAtEpisodeEnd()) return
 
     val shouldEnterStillWatching = shouldEnterStillWatchingPrompt(
         stillWatchingEnabled = stillWatchingEnabledSetting,

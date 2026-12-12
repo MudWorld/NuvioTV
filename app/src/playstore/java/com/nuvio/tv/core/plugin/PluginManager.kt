@@ -17,6 +17,8 @@ class PluginManager {
     val groupStreamsByRepository: Flow<Boolean> = flowOf(false)
     val enabledScrapers: Flow<List<ScraperInfo>> = flowOf(emptyList())
 
+    suspend fun enabledScrapersFor(sourceMode: com.nuvio.tv.watchparty.SourceLanguageMode): List<ScraperInfo> = emptyList()
+
     var isSyncingFromRemote: Boolean = false
 
     fun flushPendingSync() = Unit
@@ -61,7 +63,8 @@ class PluginManager {
         tmdbId: String,
         mediaType: String,
         season: Int? = null,
-        episode: Int? = null
+        episode: Int? = null,
+        sourceMode: com.nuvio.tv.watchparty.SourceLanguageMode? = null
     ): Flow<Pair<ScraperInfo, List<LocalScraperResult>>> = emptyFlow()
 
     suspend fun executeScraper(

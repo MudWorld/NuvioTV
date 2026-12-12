@@ -78,6 +78,7 @@ import com.nuvio.tv.ui.components.SynopsisDescription
 import com.nuvio.tv.ui.theme.NuvioTheme
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.ui.platform.LocalConfiguration
@@ -313,6 +314,24 @@ fun HeroContentSection(
                             )
                         }
 
+                        val wpActions = com.nuvio.tv.watchparty.LocalDetailWatchPartyActions.current
+                        if (wpActions.showResetProgress) {
+                            ActionIconButton(
+                                icon = Icons.Default.RestartAlt,
+                                contentDescription = com.nuvio.tv.watchparty.Wp.t("Fortschritt zurücksetzen", "Reset progress"),
+                                onClick = wpActions.onResetProgress,
+                                onFocused = onHeroActionFocused
+                            )
+                        }
+                        wpActions.languageLabel?.let { label ->
+                            WatchPartyLanguagePill(
+                                label = label,
+                                overridden = wpActions.languageOverridden,
+                                onClick = wpActions.onCycleLanguage,
+                                onFocused = onHeroActionFocused
+                            )
+                        }
+
                         if (showRandomEpisodeButton) {
                             ShuffleButton(
                                 active = episodeShuffle.enabled,
@@ -493,6 +512,43 @@ internal fun PlayButton(
                 )
             }
         }
+    }
+}
+
+// WatchParty: per-title DE/EN source switch ("DE", "EN", "DE+EN"); a dot marks a title-specific choice.
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun WatchPartyLanguagePill(
+    label: String,
+    overridden: Boolean,
+    onClick: () -> Unit,
+    onFocused: () -> Unit
+) {
+    Button(
+        onClick = onClick,
+        modifier = Modifier
+            .height(NuvioTheme.spacing.xxxl)
+            .onFocusChanged { state -> if (state.isFocused) onFocused() }
+            .focusProperties { up = FocusRequester.Cancel },
+        shape = ButtonDefaults.shape(shape = CircleShape),
+        colors = ButtonDefaults.colors(
+            containerColor = if (overridden) Color.White else NuvioTheme.colors.BackgroundCard,
+            contentColor = if (overridden) Color.Black else NuvioTheme.colors.TextPrimary,
+            focusedContainerColor = NuvioTheme.colors.Secondary,
+            focusedContentColor = NuvioTheme.colors.OnSecondary
+        ),
+        border = ButtonDefaults.border(
+            focusedBorder = Border(
+                border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
+                shape = CircleShape
+            )
+        )
+    ) {
+        Text(
+            text = if (overridden) "$label •" else label,
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1
+        )
     }
 }
 

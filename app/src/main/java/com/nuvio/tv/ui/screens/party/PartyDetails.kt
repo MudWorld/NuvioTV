@@ -80,6 +80,7 @@ internal fun CodeSection(
     connected: Boolean,
     modifier: Modifier = Modifier,
     slotHeight: Dp = 48.dp,
+    pin: String? = null,
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xs)) {
         AnimatedContent(
@@ -108,6 +109,26 @@ internal fun CodeSection(
             }
         }
         CodeSlots(code = code, slotHeight = slotHeight)
+        PartyPinBig(pin)
+    }
+}
+
+/** WatchParty: the short 4-digit PIN, big enough to read from the sofa. */
+@Composable
+internal fun PartyPinBig(pin: String?, modifier: Modifier = Modifier) {
+    if (pin.isNullOrBlank()) return
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xs)) {
+        Text(
+            text = com.nuvio.tv.watchparty.Wp.t("Oder kurz – PIN (2 Std. gültig):", "Or short – PIN (valid 2 h):"),
+            style = MaterialTheme.typography.labelLarge,
+            color = NuvioTheme.colors.TextTertiary,
+        )
+        Text(
+            text = pin.toCharArray().joinToString("  "),
+            style = MaterialTheme.typography.displayMedium,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+            color = NuvioTheme.colors.TextPrimary,
+        )
     }
 }
 
@@ -183,7 +204,7 @@ internal fun MembersSection(
         )
     }
     if (inviting) {
-        InviteDialog(code = party.code, link = party.inviteLink, onDismiss = { inviting = false })
+        InviteDialog(code = party.code, link = party.inviteLink, pin = party.pin, onDismiss = { inviting = false })
     }
 }
 
@@ -456,6 +477,7 @@ private fun InviteDialog(
     code: String,
     link: String,
     onDismiss: () -> Unit,
+    pin: String? = null,
 ) {
     val closeFocusRequester = remember { FocusRequester() }
     val qr = remember(link) {
@@ -490,6 +512,7 @@ private fun InviteDialog(
                     color = NuvioTheme.colors.TextPrimary,
                 )
                 CodeSlots(code = code, slotHeight = 52.dp, textStyle = MaterialTheme.typography.headlineMedium)
+                PartyPinBig(pin)
                 Text(
                     text = stringResource(R.string.party_invite_share),
                     style = MaterialTheme.typography.bodySmall,

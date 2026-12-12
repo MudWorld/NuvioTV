@@ -50,6 +50,8 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
     @Inject lateinit var serverUserStateProjection: ServerUserStateProjection
     // WatchParty: creates the singleton so the player and source list can reach it (cross-device source history)
     @Inject lateinit var sourceHistoryService: com.nuvio.tv.core.sync.SourceHistoryService
+    @Inject lateinit var animeFillerRepository: com.nuvio.tv.watchparty.AnimeFillerRepository
+    @Inject lateinit var deviceRemoteChannel: com.nuvio.tv.core.party.DeviceRemoteChannel
 
     companion object {
         /**
@@ -99,6 +101,8 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
             .getString("locale_tag", null)
         LocaleCache.localeTag = tag ?: ""
         com.nuvio.tv.watchparty.WatchPartyLanguagePrefs.init(this)
+        com.nuvio.tv.watchparty.WatchPartyPlayerPrefs.init(this)
+        deviceRemoteChannel.start()
     }
 
     override fun newImageLoader(context: android.content.Context): ImageLoader {

@@ -2,6 +2,7 @@
 
 package com.nuvio.tv.ui.screens.settings
 
+import androidx.compose.runtime.collectAsState
 import com.nuvio.tv.watchparty.StreamLanguageFilter
 import com.nuvio.tv.ui.theme.NuvioTheme
 
@@ -98,6 +99,38 @@ internal fun PlaybackStreamSelectionSection(
             val next = all[(all.indexOf(languageFilter) + 1) % all.size]
             onUpdate { setStreamLanguageFilter(next.storageValue) }
         }
+    )
+
+    // WatchParty: device-local player switches (Build 18)
+    val wpOn = com.nuvio.tv.watchparty.Wp.t("An", "On")
+    val wpOff = com.nuvio.tv.watchparty.Wp.t("Aus", "Off")
+    val wpSilent by com.nuvio.tv.watchparty.WatchPartyPlayerPrefs.silentFallback.collectAsState()
+    val wpSubsAuto by com.nuvio.tv.watchparty.WatchPartyPlayerPrefs.subtitlesFollowSource.collectAsState()
+    val wpSkipFiller by com.nuvio.tv.watchparty.WatchPartyPlayerPrefs.skipFiller.collectAsState()
+    val wpFillerBadges by com.nuvio.tv.watchparty.WatchPartyPlayerPrefs.showFillerBadges.collectAsState()
+    SettingsActionRow(
+        title = com.nuvio.tv.watchparty.Wp.t("Hängende Quelle still wechseln", "Silently switch stuck sources"),
+        subtitle = com.nuvio.tv.watchparty.Wp.t("Nach 8 s ohne Bild oder bei Fehler die nächste Quelle (nicht in Watch Party)", "After 8 s without picture or on error, try the next source (not in watch party)"),
+        value = if (wpSilent) wpOn else wpOff,
+        onClick = { com.nuvio.tv.watchparty.WatchPartyPlayerPrefs.setSilentFallback(!wpSilent) }
+    )
+    SettingsActionRow(
+        title = com.nuvio.tv.watchparty.Wp.t("Untertitel automatisch", "Automatic subtitles"),
+        subtitle = com.nuvio.tv.watchparty.Wp.t("Untertitel folgen der Quellen-Sprache (Englisch → englische UT)", "Subtitles follow the source language (English → English subs)"),
+        value = if (wpSubsAuto) wpOn else wpOff,
+        onClick = { com.nuvio.tv.watchparty.WatchPartyPlayerPrefs.setSubtitlesFollowSource(!wpSubsAuto) }
+    )
+    SettingsActionRow(
+        title = com.nuvio.tv.watchparty.Wp.t("Anime: Filler anzeigen", "Anime: show filler"),
+        subtitle = null,
+        value = if (wpFillerBadges) wpOn else wpOff,
+        onClick = { com.nuvio.tv.watchparty.WatchPartyPlayerPrefs.setShowFillerBadges(!wpFillerBadges) }
+    )
+    SettingsActionRow(
+        title = com.nuvio.tv.watchparty.Wp.t("Anime: Filler überspringen", "Anime: skip filler"),
+        subtitle = com.nuvio.tv.watchparty.Wp.t("Nächste Folge springt über Filler-Folgen", "Next episode jumps over filler episodes"),
+        value = if (wpSkipFiller) wpOn else wpOff,
+        onClick = { com.nuvio.tv.watchparty.WatchPartyPlayerPrefs.setSkipFiller(!wpSkipFiller) }
     )
 
     SettingsActionRow(

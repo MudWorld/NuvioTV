@@ -21,7 +21,8 @@ import com.nuvio.tv.domain.model.WatchProgress
 import com.nuvio.tv.ui.components.SourceChipItem
 
 enum class PlayerExitReason {
-    StillWatchingPrompt
+    StillWatchingPrompt,
+    RemoteStop
 }
 
 enum class PlaybackIssueReportStatus {
@@ -181,6 +182,10 @@ data class PlayerUiState(
     val streamBadgePlacement: StreamBadgePlacement = StreamBadgePlacement.BOTTOM,
     val playerBadgeFilters: List<CompiledStreamBadgeFilter> = emptyList(),
     val error: String? = null,
+    // WatchParty: sleep timer + dual subtitles (mpv only)
+    val sleepTimerEndsAtMs: Long? = null,
+    val sleepTimerEndOfEpisode: Boolean = false,
+    val secondarySubtitleTrackIndex: Int = -1,
     val showSwitchToMpvErrorAction: Boolean = false,
     val playbackIssueReportStatus: PlaybackIssueReportStatus = PlaybackIssueReportStatus.Idle,
     val playbackIssueReportId: String? = null,
@@ -373,6 +378,8 @@ sealed class PlayerEvent {
     data object OnDismissNextEpisodeCard : PlayerEvent()
     data object OnStillWatchingContinue : PlayerEvent()
     data object OnDismissStillWatchingPrompt : PlayerEvent()
+    data class OnSetSleepTimer(val minutes: Int) : PlayerEvent()
+    data class OnSelectSecondarySubtitleTrack(val index: Int) : PlayerEvent()
 
     // Subtitle style events (for in-player style tab)
     data class OnSetSubtitleSize(val size: Int) : PlayerEvent()

@@ -64,6 +64,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.AspectRatio
+import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ClosedCaption
@@ -438,6 +439,19 @@ fun PlayerScreen(
             !shouldConfirmNextEpisodeOnEnd &&
             explicitReason == null
         when {
+            // WatchParty: "Stopp" from the iPhone/iPad remote
+            explicitReason == PlayerExitReason.RemoteStop -> {
+                viewModel.stopAndRelease()
+                val (focusSeason, focusEpisode) = uiState.returnFocusSeasonEpisode(completed = false)
+                currentOnBackPress(
+                    uiState.currentVideoId,
+                    focusSeason,
+                    focusEpisode,
+                    autoPlayEnabledForBack,
+                    true
+                )
+                viewModel.consumePendingExitReason()
+            }
             explicitReason == PlayerExitReason.StillWatchingPrompt -> {
                 viewModel.stopAndRelease()
                 val cb = currentOnPlaybackEnded
@@ -890,10 +904,7 @@ fun PlayerScreen(
                             if (!uiState.showControls && !overlayButtonsCoexist) {
                                 val isLeft =
                                     keyEvent.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_DPAD_LEFT
-                                val deltaMs = PlayerScrubRates.deltaMsForKeyRepeat(
-                                    repeatCount = keyEvent.nativeKeyEvent.repeatCount,
-                                    forward = !isLeft
-                                )
+                                val deltaMs = PlayerScrubRates.deltaMsForKeyEvent(keyEvent.nativeKeyEvent, viewModel.playbackTimeline.value.duration, forward = !isLeft)
                                 viewModel.onEvent(PlayerEvent.OnPreviewSeekBy(deltaMs))
                                 true
                             } else {
@@ -972,10 +983,7 @@ fun PlayerScreen(
                         KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> {
                             viewModel.onEvent(
                                 PlayerEvent.OnSeekBy(
-                                    PlayerScrubRates.deltaMsForKeyRepeat(
-                                        repeatCount = keyEvent.nativeKeyEvent.repeatCount,
-                                        forward = true
-                                    )
+                                    PlayerScrubRates.deltaMsForKeyEvent(keyEvent.nativeKeyEvent, viewModel.playbackTimeline.value.duration, forward = true)
                                 )
                             )
                             true
@@ -983,10 +991,7 @@ fun PlayerScreen(
                         KeyEvent.KEYCODE_MEDIA_REWIND -> {
                             viewModel.onEvent(
                                 PlayerEvent.OnSeekBy(
-                                    PlayerScrubRates.deltaMsForKeyRepeat(
-                                        repeatCount = keyEvent.nativeKeyEvent.repeatCount,
-                                        forward = false
-                                    )
+                                    PlayerScrubRates.deltaMsForKeyEvent(keyEvent.nativeKeyEvent, viewModel.playbackTimeline.value.duration, forward = false)
                                 )
                             )
                             true
@@ -2106,6 +2111,16 @@ fun PlayerScreen(
             )
         }
 
+        val wpToolsVisible by WatchPartyPlayerToolsUi.visible.collectAsState()
+        if (wpToolsVisible) {
+            WatchPartyPlayerToolsDialog(
+                uiState = uiState,
+                isUsingMpv = uiState.internalPlayerEngine == InternalPlayerEngine.MVP_PLAYER,
+                onEvent = { viewModel.onEvent(it) },
+                onDismiss = { WatchPartyPlayerToolsUi.visible.value = false }
+            )
+        }
+
         if (uiState.showSpeedDialog) {
             SpeedSelectionDialog(
                 currentSpeed = uiState.playbackSpeed,
@@ -3058,6 +3073,15 @@ private fun PlayerControlsOverlay(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             ControlButton(
+                                icon = Icons.Default.Bedtime,
+                                contentDescription = com.nuvio.tv.watchparty.Wp.t("Sleep-Timer & zweiter Untertitel", "Sleep timer & second subtitle"),
+                                onClick = { WatchPartyPlayerToolsUi.visible.value = true },
+                                upFocusRequester = progressUpTarget,
+                                onDownKey = onHideControls,
+                                onFocused = onResetHideTimer,
+                                contentColor = if (uiState.sleepTimerEndsAtMs != null || uiState.sleepTimerEndOfEpisode) NuvioTheme.colors.Secondary else Color.White
+                            )
+                            ControlButton(
                                 icon = Icons.Default.Speed,
                                 contentDescription = stringResource(R.string.cd_playback_speed),
                                 onClick = {
@@ -3457,19 +3481,13 @@ private fun ProgressBar(
                         }
                         KeyEvent.KEYCODE_DPAD_LEFT -> {
                             onSeekPreview(
-                                PlayerScrubRates.deltaMsForKeyRepeat(
-                                    repeatCount = keyEvent.nativeKeyEvent.repeatCount,
-                                    forward = false
-                                )
+                                PlayerScrubRates.deltaMsForKeyEvent(keyEvent.nativeKeyEvent, duration, forward = false)
                             )
                             true
                         }
                         KeyEvent.KEYCODE_DPAD_RIGHT -> {
                             onSeekPreview(
-                                PlayerScrubRates.deltaMsForKeyRepeat(
-                                    repeatCount = keyEvent.nativeKeyEvent.repeatCount,
-                                    forward = true
-                                )
+                                PlayerScrubRates.deltaMsForKeyEvent(keyEvent.nativeKeyEvent, duration, forward = true)
                             )
                             true
                         }

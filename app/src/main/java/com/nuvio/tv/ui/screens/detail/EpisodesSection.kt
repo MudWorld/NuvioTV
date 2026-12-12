@@ -951,6 +951,8 @@ private fun EpisodeCard(
                     ),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
+                val fillerKind = com.nuvio.tv.watchparty.LocalEpisodeFillerKinds.current[episode.id]
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Box(
                     modifier = Modifier
                         .background(
@@ -967,6 +969,32 @@ private fun EpisodeCard(
                         style = episodeBadgeStyle,
                         maxLines = 1
                     )
+                }
+                // WatchParty: anime filler / recap badge (server data from Jikan)
+                if (fillerKind == com.nuvio.tv.watchparty.FillerKind.FILLER || fillerKind == com.nuvio.tv.watchparty.FillerKind.RECAP) {
+                    Box(
+                        modifier = Modifier
+                            .background(
+                                color = if (fillerKind == com.nuvio.tv.watchparty.FillerKind.FILLER) {
+                                    androidx.compose.ui.graphics.Color(0xCCE07A1F)
+                                } else {
+                                    androidx.compose.ui.graphics.Color(0xCC5A6B8C)
+                                },
+                                shape = badgeShape
+                            )
+                            .padding(
+                                horizontal = cardMetrics.episodeBadgeHorizontalPadding,
+                                vertical = cardMetrics.episodeBadgeVerticalPadding
+                            )
+                    ) {
+                        Text(
+                            text = if (fillerKind == com.nuvio.tv.watchparty.FillerKind.FILLER) "Filler" else "Recap",
+                            style = episodeBadgeStyle,
+                            color = androidx.compose.ui.graphics.Color.White,
+                            maxLines = 1
+                        )
+                    }
+                }
                 }
 
                 FocusMarqueeText(

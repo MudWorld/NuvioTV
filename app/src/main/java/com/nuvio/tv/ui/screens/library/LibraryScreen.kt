@@ -142,6 +142,19 @@ fun LibraryScreen(
     val uiState by viewModel.uiState.collectAsState()
     val watchedMovieIds by viewModel.watchedMovieIds.collectAsState()
     val watchedSeriesIds by viewModel.watchedSeriesIds.collectAsState()
+    // WatchParty: "Zufall" – one hit + suggestions, unwatched first
+    var wpRandomPicks by remember { mutableStateOf<List<com.nuvio.tv.domain.model.LibraryEntry>>(emptyList()) }
+    if (wpRandomPicks.isNotEmpty()) {
+        WatchPartyRandomDialog(
+            picks = wpRandomPicks,
+            onOpen = { entry ->
+                wpRandomPicks = emptyList()
+                onNavigateToDetail(entry.id, entry.type, entry.addonBaseUrl)
+            },
+            onAgain = { wpRandomPicks = wpPickRandom(uiState, wpRandomPicks) },
+            onDismiss = { wpRandomPicks = emptyList() }
+        )
+    }
     val activityContext = LocalContext.current
     val scope = rememberCoroutineScope()
     var showDeleteConfirm by remember(uiState.showManageDialog) { mutableStateOf(false) }
@@ -447,12 +460,16 @@ fun LibraryScreen(
                 )
             }
 
-            if (uiState.listManagement != null && uiState.isTrackingAuthenticated) {
+            val wpShowTrackingActions = uiState.listManagement != null && uiState.isTrackingAuthenticated
+            if (wpShowTrackingActions || uiState.visibleItems.size >= 2) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     LibraryActionsRow(
                         pending = uiState.pendingOperation,
                         isSyncing = uiState.isSyncing,
-                        showManageLists = uiState.listManagement != null,
+                        showManageLists = wpShowTrackingActions,
+                        showSync = wpShowTrackingActions,
+                        showRandom = uiState.visibleItems.size >= 2,
+                        onRandom = { wpRandomPicks = wpPickRandom(uiState, emptyList()) },
                         onManageLists = viewModel::onOpenManageLists,
                         onRefresh = viewModel::onRefresh
                     )
@@ -1516,12 +1533,26 @@ private fun LibraryActionsRow(
     isSyncing: Boolean,
     showManageLists: Boolean,
     onManageLists: () -> Unit,
-    onRefresh: () -> Unit
+    onRefresh: () -> Unit,
+    showSync: Boolean = true,
+    showRandom: Boolean = false,
+    onRandom: () -> Unit = {}
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md)
     ) {
+        if (showRandom) {
+            Button(
+                onClick = onRandom,
+                colors = ButtonDefaults.colors(
+                    containerColor = NuvioTheme.colors.BackgroundCard,
+                    contentColor = NuvioTheme.colors.TextPrimary
+                )
+            ) {
+                Text(com.nuvio.tv.watchparty.Wp.t("🎲 Zufall", "🎲 Random"))
+            }
+        }
         if (showManageLists) {
             Button(
                 onClick = onManageLists,
@@ -1534,7 +1565,7 @@ private fun LibraryActionsRow(
                 Text(stringResource(R.string.library_manage_lists))
             }
         }
-        Button(
+        if (showSync) Button(
             onClick = onRefresh,
             enabled = !pending && !isSyncing,
             colors = ButtonDefaults.colors(
@@ -1570,6 +1601,76 @@ private fun ConfirmDeleteDialog(
             )
         ) {
             Text(stringResource(R.string.library_list_delete))
+        }
+    }
+}
+
+
+private fun wpPickRandom(
+    state: LibraryUiState,
+    previous: List<com.nuvio.tv.domain.model.LibraryEntry>
+): List<com.nuvio.tv.domain.model.LibraryEntry> =
+    com.nuvio.tv.watchparty.RandomTitlePicker.pick(
+        items = state.visibleItems,
+        isWatched = { entry ->
+            if (entry.type.equals("movie", ignoreCase = true)) entry.id in state.watchedMovieIds
+            else entry.id in state.watchedSeriesIds
+        },
+        exclude = previous.toSet()
+    )
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun WatchPartyRandomDialog(
+    picks: List<com.nuvio.tv.domain.model.LibraryEntry>,
+    onOpen: (com.nuvio.tv.domain.model.LibraryEntry) -> Unit,
+    onAgain: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val hit = picks.first()
+    NuvioDialog(
+        onDismiss = onDismiss,
+        title = com.nuvio.tv.watchparty.Wp.t("Was schauen wir heute?", "What do we watch today?"),
+        subtitle = hit.name + (hit.releaseInfo?.let { " ($it)" } ?: ""),
+        width = 520.dp
+    ) {
+        Button(
+            onClick = { onOpen(hit) },
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.colors(
+                containerColor = NuvioTheme.colors.Secondary,
+                contentColor = NuvioTheme.colors.OnSecondary
+            )
+        ) {
+            Text(com.nuvio.tv.watchparty.Wp.t("Öffnen: ", "Open: ") + hit.name, maxLines = 1)
+        }
+        if (picks.size > 1) {
+            Text(
+                text = com.nuvio.tv.watchparty.Wp.t("Oder vielleicht:", "Or maybe:"),
+                color = NuvioTheme.colors.TextSecondary
+            )
+            picks.drop(1).forEach { entry ->
+                Button(
+                    onClick = { onOpen(entry) },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.colors(
+                        containerColor = NuvioTheme.colors.BackgroundCard,
+                        contentColor = NuvioTheme.colors.TextPrimary
+                    )
+                ) {
+                    Text(entry.name, maxLines = 1)
+                }
+            }
+        }
+        Button(
+            onClick = onAgain,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.colors(
+                containerColor = NuvioTheme.colors.BackgroundCard,
+                contentColor = NuvioTheme.colors.TextPrimary
+            )
+        ) {
+            Text(com.nuvio.tv.watchparty.Wp.t("🎲 Nochmal", "🎲 Again"))
         }
     }
 }

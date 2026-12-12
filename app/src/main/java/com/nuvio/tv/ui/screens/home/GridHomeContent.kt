@@ -537,56 +537,59 @@ fun GridHomeContent(
                             cwPendingScrollToStart.intValue = 0
                         }
                     }
-                    GridContinueWatchingSection(
-                        modifier = Modifier.fillMaxWidth(),
-                        fullWidth = gridWidth,
-                        items = continueWatchingItems,
-                        focusedItemIndex = if (shouldRequestInitialFocus && !hasHero) 0 else -1,
-                        lastFocusedIndex = lastFocusedCwIndex,
-                        focusRequesters = cwFocusRequesters,
-                        rowFocusRequester = cwRowFocusRequester,
-                        listState = cwListState,
-                        onItemFocused = { lastFocusedCwIndex.intValue = it; activeCwRowKey.value = "continue_watching" },
-                        onItemClick = onContinueWatchingClick,
-                        onStartFromBeginning = onContinueWatchingStartFromBeginning,
-                        showManualPlayOption = showContinueWatchingManualPlayOption,
-                        onPlayManually = onContinueWatchingPlayManually,
-                        onDetailsClick = { item ->
-                            onNavigateToDetail(
-                                when (item) {
+                    androidx.compose.foundation.layout.Column {
+                        com.nuvio.tv.watchparty.NewEpisodesBanner(uiState.continueWatchingItems)
+                        GridContinueWatchingSection(
+                            modifier = Modifier.fillMaxWidth(),
+                            fullWidth = gridWidth,
+                            items = continueWatchingItems,
+                            focusedItemIndex = if (shouldRequestInitialFocus && !hasHero) 0 else -1,
+                            lastFocusedIndex = lastFocusedCwIndex,
+                            focusRequesters = cwFocusRequesters,
+                            rowFocusRequester = cwRowFocusRequester,
+                            listState = cwListState,
+                            onItemFocused = { lastFocusedCwIndex.intValue = it; activeCwRowKey.value = "continue_watching" },
+                            onItemClick = onContinueWatchingClick,
+                            onStartFromBeginning = onContinueWatchingStartFromBeginning,
+                            showManualPlayOption = showContinueWatchingManualPlayOption,
+                            onPlayManually = onContinueWatchingPlayManually,
+                            onDetailsClick = { item ->
+                                onNavigateToDetail(
+                                    when (item) {
+                                        is ContinueWatchingItem.InProgress -> item.progress.contentId
+                                        is ContinueWatchingItem.NextUp -> item.info.contentId
+                                    },
+                                    when (item) {
+                                        is ContinueWatchingItem.InProgress -> item.progress.contentType
+                                        is ContinueWatchingItem.NextUp -> item.info.contentType
+                                    },
+                                    ""
+                                )
+                            },
+                            onRemoveItem = { item ->
+                                val contentId = when (item) {
                                     is ContinueWatchingItem.InProgress -> item.progress.contentId
                                     is ContinueWatchingItem.NextUp -> item.info.contentId
-                                },
-                                when (item) {
-                                    is ContinueWatchingItem.InProgress -> item.progress.contentType
-                                    is ContinueWatchingItem.NextUp -> item.info.contentType
-                                },
-                                ""
-                            )
-                        },
-                        onRemoveItem = { item ->
-                            val contentId = when (item) {
-                                is ContinueWatchingItem.InProgress -> item.progress.contentId
-                                is ContinueWatchingItem.NextUp -> item.info.contentId
-                            }
-                            val season = when (item) {
-                                is ContinueWatchingItem.InProgress -> item.progress.season
-                                is ContinueWatchingItem.NextUp -> item.info.seedSeason
-                            }
-                            val episode = when (item) {
-                                is ContinueWatchingItem.InProgress -> item.progress.episode
-                                is ContinueWatchingItem.NextUp -> item.info.seedEpisode
-                            }
-                            val isNextUp = item is ContinueWatchingItem.NextUp
-                            onRemoveContinueWatching(contentId, season, episode, isNextUp)
-                        },
-                        blurUnwatchedEpisodes = uiState.blurUnwatchedEpisodes,
-                        useEpisodeThumbnails = uiState.useEpisodeThumbnailsInCw,
-                        cardStyle = uiState.continueWatchingCardStyle,
-                        cornerRadius = posterCardStyle.cornerRadius,
-                        posterCardWidth = posterCardStyle.width,
-                        posterCardHeight = posterCardStyle.height
-                    )
+                                }
+                                val season = when (item) {
+                                    is ContinueWatchingItem.InProgress -> item.progress.season
+                                    is ContinueWatchingItem.NextUp -> item.info.seedSeason
+                                }
+                                val episode = when (item) {
+                                    is ContinueWatchingItem.InProgress -> item.progress.episode
+                                    is ContinueWatchingItem.NextUp -> item.info.seedEpisode
+                                }
+                                val isNextUp = item is ContinueWatchingItem.NextUp
+                                onRemoveContinueWatching(contentId, season, episode, isNextUp)
+                            },
+                            blurUnwatchedEpisodes = uiState.blurUnwatchedEpisodes,
+                            useEpisodeThumbnails = uiState.useEpisodeThumbnailsInCw,
+                            cardStyle = uiState.continueWatchingCardStyle,
+                            cornerRadius = posterCardStyle.cornerRadius,
+                            posterCardWidth = posterCardStyle.width,
+                            posterCardHeight = posterCardStyle.height
+                        )
+                    }
                 }
             }
 

@@ -701,6 +701,7 @@ class PartyRepository @Inject constructor(
             maxMembers = info.maxMembers,
             connected = false,
             hostOnly = info.hostOnly,
+            pin = info.pin,
             inviteLink = if (serverConfiguration.isCustom) "nuvio://party/${info.code}" else "https://nuvio.tv/party/${info.code}",
         )
     }
@@ -719,13 +720,22 @@ class PartyRepository @Inject constructor(
     }
 }
 
-fun normalizePartyCode(input: String): String =
-    input.uppercase().filter { it in PARTY_CODE_ALPHABET }
+// WatchParty: besides the 6-character code the server accepts a 4-digit PIN (valid 2 h, max. 10 wrong tries/h).
+// Digits-only input of up to 4 digits is kept as a PIN (0 and 1 included, which the code alphabet leaves out).
+fun normalizePartyCode(input: String): String {
+    val compact = input.filterNot { it.isWhitespace() || it == '-' }
+    if (compact.isNotEmpty() && compact.all { it.isDigit() } && compact.length <= PARTY_PIN_LENGTH) return compact
+    return input.uppercase().filter { it in PARTY_CODE_ALPHABET }
+}
 
-fun isValidPartyCode(input: String): Boolean = normalizePartyCode(input).length == PARTY_CODE_LENGTH
+fun isPartyPin(input: String): Boolean = normalizePartyCode(input).let { it.length == PARTY_PIN_LENGTH && it.all(Char::isDigit) }
+
+fun isValidPartyCode(input: String): Boolean =
+    normalizePartyCode(input).length == PARTY_CODE_LENGTH || isPartyPin(input)
 
 fun formatPartyCode(code: String): String =
     normalizePartyCode(code).let { if (it.length == PARTY_CODE_LENGTH) "${it.take(3)} ${it.drop(3)}" else it }
 
 const val PARTY_CODE_LENGTH = 6
+const val PARTY_PIN_LENGTH = 4
 const val PARTY_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"

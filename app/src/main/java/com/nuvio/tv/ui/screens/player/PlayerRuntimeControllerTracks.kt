@@ -1971,8 +1971,18 @@ internal fun PlayerRuntimeController.startFrameRateProbe(
     }
 }
 
-internal fun PlayerRuntimeController.applySubtitlePreferences(preferred: String, secondary: String?) {
+internal fun PlayerRuntimeController.applySubtitlePreferences(preferredSetting: String, secondarySetting: String?) {
     if (isUserExplicitSubtitleSelection) return
+    // WatchParty: "Automatisch" – subtitles follow this title's DE/EN source language
+    val (preferred, secondary) = if (com.nuvio.tv.watchparty.WatchPartyPlayerPrefs.subtitlesFollowSource.value) {
+        com.nuvio.tv.watchparty.SubtitleFollowRules.resolve(
+            com.nuvio.tv.watchparty.WatchPartyLanguagePrefs.effectiveMode(contentId),
+            preferredSetting,
+            secondarySetting
+        )
+    } else {
+        preferredSetting to secondarySetting
+    }
     if (isUsingMpvEngine()) {
         mpvView?.applySubtitleLanguagePreferences(preferred, secondary)
         if (preferred == "none") {

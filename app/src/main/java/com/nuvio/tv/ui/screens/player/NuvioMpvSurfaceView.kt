@@ -562,6 +562,23 @@ class NuvioMpvSurfaceView @JvmOverloads constructor(
         }
     }
 
+    /** WatchParty item 12: second subtitle line (mpv `secondary-sid`), trackId null = off. */
+    fun selectSecondarySubtitleTrackById(trackId: Int?): Boolean {
+        if (!initialized) return false
+        return runCatching {
+            if (trackId == null) {
+                mpv.setPropertyString("secondary-sid", "no")
+            } else {
+                mpv.setPropertyBoolean("secondary-sub-visibility", true)
+                mpv.setPropertyInt("secondary-sid", trackId)
+            }
+            true
+        }.getOrElse {
+            Log.w(TAG, "Failed to select secondary subtitle id=$trackId: ${it.message}")
+            false
+        }
+    }
+
     fun disableSubtitles(): Boolean {
         if (!initialized) return false
         return runCatching {

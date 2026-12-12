@@ -115,6 +115,34 @@ private fun PlaybackNavHost(
         )
     }
 
+    // WatchParty item 21: "Auf TV abspielen" from the iPhone/iPad remote opens the title here and plays it
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        val remote = com.nuvio.tv.core.party.DeviceRemoteChannel.instance ?: return@LaunchedEffect
+        remote.commands.collect { command ->
+            if (command.action != "open") return@collect
+            val videoId = com.nuvio.tv.core.party.RemoteCommandParser.videoId(command) ?: return@collect
+            val type = command.mediaType?.takeIf { it.isNotBlank() }
+                ?: if (command.season != null) "series" else "movie"
+            if (navController.currentDestination?.route?.startsWith("player/") == true) navController.popBackStack()
+            navController.navigate(
+                Screen.Stream.createRoute(
+                    videoId = videoId,
+                    contentType = if (type == "tv") "series" else type,
+                    title = "WatchParty",
+                    poster = null,
+                    backdrop = null,
+                    logo = null,
+                    season = command.season,
+                    episode = command.episode,
+                    episodeName = null,
+                    contentId = command.mediaId,
+                    contentName = null,
+                    manualSelection = false
+                )
+            )
+        }
+    }
+
     NavHost(
         navController = navController,
         startDestination = startDestination,

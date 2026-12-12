@@ -9,6 +9,29 @@ import java.time.Clock
 import java.time.LocalDate
 
 object PlayerNextEpisodeRules {
+    /**
+     * WatchParty: next episode, jumping over episodes [skip] says to leave out (anime filler).
+     * At most [MAX_SKIPPED] episodes are skipped in a row; if everything after is skipped, the plain next one is used.
+     */
+    fun resolveNextEpisode(
+        videos: List<Video>,
+        currentSeason: Int?,
+        currentEpisode: Int,
+        skip: (Video) -> Boolean
+    ): Video? {
+        val first = resolveNextEpisode(videos, currentSeason, currentEpisode) ?: return null
+        var candidate: Video? = first
+        var skipped = 0
+        while (candidate != null && skip(candidate)) {
+            if (++skipped > MAX_SKIPPED) return first
+            val ep = candidate.episode ?: return first
+            candidate = resolveNextEpisode(videos, if (currentSeason == null) null else candidate.season, ep)
+        }
+        return candidate ?: first
+    }
+
+    private const val MAX_SKIPPED = 60
+
     fun resolveNextEpisode(
         videos: List<Video>,
         currentSeason: Int?,

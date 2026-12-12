@@ -48,11 +48,16 @@ class EpisodeShufflePlayback @Inject constructor(
         season: Int?,
         episode: Int,
         state: PlaybackShuffleState,
-        preferredVideoId: String? = null
+        preferredVideoId: String? = null,
+        skip: ((Video) -> Boolean)? = null
     ): Video? {
         if (!state.settings.enabled) {
             shuffle.clearSelection(profileId, contentId, ShuffleSurface.PLAYBACK)
-            return PlayerNextEpisodeRules.resolveNextEpisode(videos, season, episode)
+            return if (skip != null) {
+                PlayerNextEpisodeRules.resolveNextEpisode(videos, season, episode, skip)
+            } else {
+                PlayerNextEpisodeRules.resolveNextEpisode(videos, season, episode)
+            }
         }
         val remoteWatched = if (!state.settings.includeWatched && profileManager.activeProfileId.value == profileId) {
             videos.filter { video ->

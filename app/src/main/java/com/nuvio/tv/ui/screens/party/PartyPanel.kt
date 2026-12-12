@@ -211,7 +211,7 @@ private fun PartyContent(
     val contentFocusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) { contentFocusRequester.requestFocusAfterFrames() }
     Column(modifier = Modifier.fillMaxSize()) {
-        CodeSection(code = party.code, connected = party.connected)
+        CodeSection(code = party.code, connected = party.connected, pin = party.pin)
         Spacer(modifier = Modifier.height(NuvioTheme.spacing.sidePanel.inner))
         PartyDetailsList(
             party = party,

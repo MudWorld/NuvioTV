@@ -314,10 +314,23 @@ class PluginManager @Inject constructor(
         com.nuvio.tv.watchparty.WatchPartyExtras.providersDown,
         com.nuvio.tv.watchparty.WatchPartyLanguagePrefs.mode
     ) { scraperList, enabled, repos, _, sourceMode ->
+        filterEnabledScrapers(scraperList, enabled, repos, sourceMode)
+    }
+
+    /** WatchParty: scrapers for one title's DE/EN choice (per-title override from the detail page). */
+    suspend fun enabledScrapersFor(sourceMode: com.nuvio.tv.watchparty.SourceLanguageMode): List<ScraperInfo> =
+        filterEnabledScrapers(scrapers.first(), pluginsEnabled.first(), repositories.first(), sourceMode)
+
+    private fun filterEnabledScrapers(
+        scraperList: List<ScraperInfo>,
+        enabled: Boolean,
+        repos: List<PluginRepository>,
+        sourceMode: com.nuvio.tv.watchparty.SourceLanguageMode
+    ): List<ScraperInfo> {
         // WatchParty: German Providers that failed two nightly server checks in a row are skipped,
         // and scrapers are filtered by the device-local source language mode (DE / EN / Both).
         val repoUrls = repos.associate { it.id to it.url }
-        if (enabled) {
+        return if (enabled) {
             scraperList.filter {
                 it.enabled &&
                     com.nuvio.tv.watchparty.WatchPartyLanguagePrefs.matchesScraper(it.contentLanguage, sourceMode) &&
@@ -740,9 +753,10 @@ class PluginManager @Inject constructor(
         tmdbId: String,
         mediaType: String,
         season: Int? = null,
-        episode: Int? = null
+        episode: Int? = null,
+        sourceMode: com.nuvio.tv.watchparty.SourceLanguageMode? = null
     ): Flow<Pair<ScraperInfo, List<LocalScraperResult>>> = channelFlow {
-        val enabledList = enabledScrapers.first()
+        val enabledList = (if (sourceMode != null) enabledScrapersFor(sourceMode) else enabledScrapers.first())
             .filter { it.supportsType(mediaType) }
         
         if (enabledList.isEmpty() || !dataStore.pluginsEnabled.first()) {

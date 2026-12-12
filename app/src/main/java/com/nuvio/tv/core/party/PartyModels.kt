@@ -141,6 +141,7 @@ internal data class PartyInfo(
     val code: String,
     @SerialName("host_member_id") val hostMemberId: String? = null,
     @SerialName("host_only") val hostOnly: Boolean = false,
+    val pin: String? = null,
     val media: PartyMedia,
     val playback: PartyPlayback? = null,
     @SerialName("max_members") val maxMembers: Int = 3,
@@ -190,6 +191,7 @@ data class ActiveParty(
     val connected: Boolean,
     val hostOnly: Boolean = false,
     val sharing: Boolean = false,
+    val pin: String? = null,
     val inviteLink: String = "nuvio://party/$code",
 ) {
     val isHost: Boolean

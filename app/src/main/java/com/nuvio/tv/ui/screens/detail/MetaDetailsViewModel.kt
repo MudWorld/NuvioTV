@@ -366,6 +366,7 @@ class MetaDetailsViewModel @Inject constructor(
             MetaDetailsEvent.OnDismissSharedTrailer -> dismissSharedTrailerOverlay()
             MetaDetailsEvent.OnRetrySharedTrailer -> retrySharedTrailer()
             MetaDetailsEvent.OnToggleMovieWatched -> toggleMovieWatched()
+            MetaDetailsEvent.OnResetProgress -> resetWatchProgress()
             is MetaDetailsEvent.OnToggleEpisodeWatched -> toggleEpisodeWatched(event.video)
             is MetaDetailsEvent.OnMarkSeasonWatched -> markSeasonWatched(event.season)
             is MetaDetailsEvent.OnMarkSeasonUnwatched -> markSeasonUnwatched(event.season)
@@ -2775,6 +2776,23 @@ class MetaDetailsViewModel @Inject constructor(
 
     private fun episodePendingKey(video: Video): String {
         return "${video.id}:${video.season ?: -1}:${video.episode ?: -1}"
+    }
+
+    // WatchParty: "Fortschritt zurücksetzen" on the detail page – clears resume points (all episodes for a series).
+    private fun resetWatchProgress() {
+        val contentId = _effectiveContentId.value
+        viewModelScope.launch {
+            runCatching { watchProgressRepository.removeProgress(contentId, null, null) }
+                .onSuccess {
+                    showMessage(com.nuvio.tv.watchparty.Wp.t("Fortschritt zurückgesetzt", "Progress reset"))
+                }
+                .onFailure {
+                    showMessage(
+                        com.nuvio.tv.watchparty.Wp.t("Zurücksetzen fehlgeschlagen", "Reset failed"),
+                        isError = true
+                    )
+                }
+        }
     }
 
     private fun showMessage(message: String, isError: Boolean = false) {

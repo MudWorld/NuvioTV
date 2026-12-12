@@ -58,7 +58,7 @@ class StreamLinkCacheDataStore @Inject constructor(
         year: String? = null,
         audioDelayMs: Int? = null,
         audioDelayLanguage: String? = null,
-        sourceLanguageMode: String? = com.nuvio.tv.watchparty.WatchPartyLanguagePrefs.effectiveMode().code
+        sourceLanguageMode: String? = com.nuvio.tv.watchparty.WatchPartyLanguagePrefs.effectiveMode(contentKey).code
     ) {
         val payload = JSONObject().apply {
             put("url", url)
@@ -89,7 +89,7 @@ class StreamLinkCacheDataStore @Inject constructor(
 
         val key = cachePrefKey(contentKey)
         val raw = store().data.first()[key] ?: return null
-        val activeSourceMode = com.nuvio.tv.watchparty.WatchPartyLanguagePrefs.effectiveMode().code
+        val activeSourceMode = com.nuvio.tv.watchparty.WatchPartyLanguagePrefs.effectiveMode(contentKey).code
 
         val parsed = runCatching {
             val json = JSONObject(raw)

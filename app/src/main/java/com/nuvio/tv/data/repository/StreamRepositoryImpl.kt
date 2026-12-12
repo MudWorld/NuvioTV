@@ -101,12 +101,13 @@ class StreamRepositoryImpl @Inject constructor(
         episode: Int?,
         forceRefresh: Boolean
     ): Flow<NetworkResult<List<AddonStreams>>> = flow {
-        val sourceConfiguration = captureSourceConfiguration()
+        // WatchParty: per-title DE/EN choice (detail page) wins over the device-wide setting
+        val sourceMode = com.nuvio.tv.watchparty.WatchPartyLanguagePrefs.effectiveMode(videoId)
+        val sourceConfiguration = captureSourceConfiguration(sourceMode)
         val isNativeServerRequest = serverStreams.isNativeRequest(videoId)
-        val requestKey = buildStreamSearchRequestKey(sourceConfiguration, type, videoId, season, episode)
+        val requestKey = buildStreamSearchRequestKey(sourceConfiguration, type, videoId, season, episode, sourceMode)
         // WatchParty: the stream list and every auto-play path read this flow, so filtering here covers them all
         val languageFilter = StreamLanguageFilter.fromStorage(playerSettingsDataStore.playerSettings.first().streamLanguageFilter)
-        val sourceMode = com.nuvio.tv.watchparty.WatchPartyLanguagePrefs.effectiveMode()
 
         emitAll(
             streamSearchSessions.observe(
@@ -123,7 +124,8 @@ class StreamRepositoryImpl @Inject constructor(
                     hasCompatiblePlugins = !isNativeServerRequest &&
                         sourceConfiguration.pluginsEnabled &&
                         sourceConfiguration.enabledScrapers.any { scraper -> scraper.supportsType(type) },
-                    serverSources = serverStreams.sources(type, videoId, season, episode, forceRefresh)
+                    serverSources = serverStreams.sources(type, videoId, season, episode, forceRefresh),
+                    sourceMode = sourceMode
                 )
             }.map { result ->
                 if (result is NetworkResult.Success) NetworkResult.Success(StreamLanguageClassifier.apply(result.data, languageFilter, sourceMode)) else result
@@ -136,14 +138,17 @@ class StreamRepositoryImpl @Inject constructor(
         videoId: String,
         season: Int?,
         episode: Int?
-    ): List<AddonStreams>? = streamSearchSessions.peek(
-        buildStreamSearchRequestKey(captureSourceConfiguration(), type, videoId, season, episode)
-    )?.let { cached ->
-        StreamLanguageClassifier.apply(
-            cached,
-            StreamLanguageFilter.fromStorage(playerSettingsDataStore.playerSettings.first().streamLanguageFilter),
-            com.nuvio.tv.watchparty.WatchPartyLanguagePrefs.effectiveMode()
-        )
+    ): List<AddonStreams>? {
+        val sourceMode = com.nuvio.tv.watchparty.WatchPartyLanguagePrefs.effectiveMode(videoId)
+        return streamSearchSessions.peek(
+            buildStreamSearchRequestKey(captureSourceConfiguration(sourceMode), type, videoId, season, episode, sourceMode)
+        )?.let { cached ->
+            StreamLanguageClassifier.apply(
+                cached,
+                StreamLanguageFilter.fromStorage(playerSettingsDataStore.playerSettings.first().streamLanguageFilter),
+                sourceMode
+            )
+        }
     }
 
     private fun buildStreamSearchRequestKey(
@@ -151,7 +156,8 @@ class StreamRepositoryImpl @Inject constructor(
         type: String,
         videoId: String,
         season: Int?,
-        episode: Int?
+        episode: Int?,
+        sourceMode: com.nuvio.tv.watchparty.SourceLanguageMode
     ): StreamSearchRequestKey = StreamSearchRequestKey(
         profileId = sourceConfiguration.profileId,
         type = type.lowercase(),
@@ -168,15 +174,17 @@ class StreamRepositoryImpl @Inject constructor(
                 .withoutRawCredentials()
                 .toString(),
             serverRevision = serverStreams.revision
-        ) + "|sourceLang=${com.nuvio.tv.watchparty.WatchPartyLanguagePrefs.effectiveMode().code}"
+        ) + "|sourceLang=${sourceMode.code}"
     )
 
-    private suspend fun captureSourceConfiguration(): StreamSourceConfigurationSnapshot {
+    private suspend fun captureSourceConfiguration(
+        sourceMode: com.nuvio.tv.watchparty.SourceLanguageMode
+    ): StreamSourceConfigurationSnapshot {
         while (true) {
             val profileId = profileManager.activeProfileId.value
             val addons = addonRepository.getInstalledAddons().first().enabledAddons()
             val pluginsEnabled = pluginManager.pluginsEnabled.first()
-            val enabledScrapers = if (pluginsEnabled) pluginManager.enabledScrapers.first() else emptyList()
+            val enabledScrapers = if (pluginsEnabled) pluginManager.enabledScrapersFor(sourceMode) else emptyList()
             val groupPluginsByRepository = pluginsEnabled && pluginManager.groupStreamsByRepository.first()
             val pluginRepositories = if (groupPluginsByRepository) pluginManager.repositories.first() else emptyList()
             val debridSettings = debridSettingsDataStore.settings.first()
@@ -204,7 +212,8 @@ class StreamRepositoryImpl @Inject constructor(
         addons: List<Addon>,
         debridSettings: DebridSettings,
         hasCompatiblePlugins: Boolean,
-        serverSources: List<ServerStreamSource>
+        serverSources: List<ServerStreamSource>,
+        sourceMode: com.nuvio.tv.watchparty.SourceLanguageMode
     ): Flow<NetworkResult<List<AddonStreams>>> = flow {
         emit(NetworkResult.Loading)
 
@@ -338,7 +347,8 @@ class StreamRepositoryImpl @Inject constructor(
                                         pluginSource = pluginRequest.source,
                                         season = pluginSeason,
                                         episode = pluginEpisode,
-                                        resultChannel = resultChannel
+                                        resultChannel = resultChannel,
+                                        sourceMode = sourceMode
                                     )
                                     emit(Unit)
                                 }
@@ -514,7 +524,8 @@ class StreamRepositoryImpl @Inject constructor(
         pluginSource: String,
         season: Int?,
         episode: Int?,
-        resultChannel: Channel<AddonStreams>
+        resultChannel: Channel<AddonStreams>,
+        sourceMode: com.nuvio.tv.watchparty.SourceLanguageMode
     ) {
         // Check if plugins are enabled
         if (!pluginManager.pluginsEnabled.first()) {
@@ -537,7 +548,8 @@ class StreamRepositoryImpl @Inject constructor(
                 tmdbId = pluginId,
                 mediaType = mediaType,
                 season = season,
-                episode = episode
+                episode = episode,
+                sourceMode = sourceMode
             ).collect { (scraper, results) ->
                 if (results.isNotEmpty()) {
                     val addonName = scraper.pluginAddonName(groupByRepository, repositoriesById)

@@ -249,7 +249,8 @@ private fun JoinContent(
         preview = null
         previewJob?.cancel()
         previewing = false
-        if (isValidPartyCode(value)) lookUp(value)
+        // a 4-digit PIN is only sent when "Beitreten" is pressed (every wrong PIN counts against the 10/h limit)
+        if (isValidPartyCode(value) && normalizePartyCode(value).length == PARTY_CODE_LENGTH) lookUp(value)
     }
 
     LaunchedEffect(Unit) {
@@ -503,6 +504,7 @@ private fun PartyContent(
                 code = party.code,
                 connected = party.connected,
                 slotHeight = 52.dp,
+                pin = party.pin,
             )
         }
         Box(

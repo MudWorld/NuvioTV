@@ -631,80 +631,83 @@ fun ClassicHomeContent(
                         cwPendingScrollToStart.intValue = 0
                     }
                 }
-                ContinueWatchingSection(
-                    items = remember(
-                        uiState.continueWatchingItems,
-                        uiState.customPosterUrlPattern,
-                        uiState.customPosterEnabledScreens,
-                    ) {
-                        uiState.continueWatchingItems.withCustomPosterUrls(
-                            com.nuvio.tv.core.poster.patternForScreen(uiState.customPosterUrlPattern, com.nuvio.tv.core.poster.CustomPosterScreen.CONTINUE_WATCHING, uiState.customPosterEnabledScreens)
-                        )
-                    },
-                    onItemClick = { item ->
-                        onContinueWatchingClick(item)
-                    },
-                    onStartFromBeginning = onContinueWatchingStartFromBeginning,
-                    showManualPlayOption = showContinueWatchingManualPlayOption,
-                    onPlayManually = onContinueWatchingPlayManually,
-                    onDetailsClick = { item ->
-                        onNavigateToDetail(
-                            when (item) {
+                androidx.compose.foundation.layout.Column {
+                    com.nuvio.tv.watchparty.NewEpisodesBanner(uiState.continueWatchingItems)
+                    ContinueWatchingSection(
+                        items = remember(
+                            uiState.continueWatchingItems,
+                            uiState.customPosterUrlPattern,
+                            uiState.customPosterEnabledScreens,
+                        ) {
+                            uiState.continueWatchingItems.withCustomPosterUrls(
+                                com.nuvio.tv.core.poster.patternForScreen(uiState.customPosterUrlPattern, com.nuvio.tv.core.poster.CustomPosterScreen.CONTINUE_WATCHING, uiState.customPosterEnabledScreens)
+                            )
+                        },
+                        onItemClick = { item ->
+                            onContinueWatchingClick(item)
+                        },
+                        onStartFromBeginning = onContinueWatchingStartFromBeginning,
+                        showManualPlayOption = showContinueWatchingManualPlayOption,
+                        onPlayManually = onContinueWatchingPlayManually,
+                        onDetailsClick = { item ->
+                            onNavigateToDetail(
+                                when (item) {
+                                    is ContinueWatchingItem.InProgress -> item.progress.contentId
+                                    is ContinueWatchingItem.NextUp -> item.info.contentId
+                                },
+                                when (item) {
+                                    is ContinueWatchingItem.InProgress -> item.progress.contentType
+                                    is ContinueWatchingItem.NextUp -> item.info.contentType
+                                },
+                                ""
+                            )
+                        },
+                        onRemoveItem = { item ->
+                            val contentId = when (item) {
                                 is ContinueWatchingItem.InProgress -> item.progress.contentId
                                 is ContinueWatchingItem.NextUp -> item.info.contentId
-                            },
-                            when (item) {
-                                is ContinueWatchingItem.InProgress -> item.progress.contentType
-                                is ContinueWatchingItem.NextUp -> item.info.contentType
-                            },
-                            ""
-                        )
-                    },
-                    onRemoveItem = { item ->
-                        val contentId = when (item) {
-                            is ContinueWatchingItem.InProgress -> item.progress.contentId
-                            is ContinueWatchingItem.NextUp -> item.info.contentId
-                        }
-                        val season = when (item) {
-                            is ContinueWatchingItem.InProgress -> item.progress.season
-                            is ContinueWatchingItem.NextUp -> item.info.seedSeason
-                        }
-                        val episode = when (item) {
-                            is ContinueWatchingItem.InProgress -> item.progress.episode
-                            is ContinueWatchingItem.NextUp -> item.info.seedEpisode
-                        }
-                        val isNextUp = item is ContinueWatchingItem.NextUp
-                        onRemoveContinueWatching(contentId, season, episode, isNextUp)
-                    },
-                    focusedItemIndex = when {
-                        focusState.hasSavedFocus && focusState.focusedRowIndex == -1 -> focusState.focusedItemIndex
-                        shouldRequestInitialFocus && !heroVisible -> 0
-                        else -> -1
-                    },
-                    onItemFocused = { itemIndex ->
-                        currentFocusSnapshot.rowIndex = -1
-                        currentFocusSnapshot.itemIndex = itemIndex
-                        currentFocusSnapshot.rowKey = "continue_watching"
-                        activeRowKeyState.value = "continue_watching"
-                        cwFocusedIndex.intValue = itemIndex
-                        onFocusedRowKeyChanged(null)
-                        if (uiState.classicFocusGradientEnabled) {
-                            focusedArtwork = uiState.continueWatchingItems.getOrNull(itemIndex)
-                                ?.toClassicFocusArtwork(uiState.focusedPosterBackdropExpandEnabled)
-                        }
-                    },
-                    blurUnwatchedEpisodes = uiState.blurUnwatchedEpisodes,
-                    useEpisodeThumbnails = uiState.useEpisodeThumbnailsInCw,
-                    focusRequesters = cwItemFocusRequesters,
-                    rowFocusRequester = cwRowFocusRequester,
-                    lastFocusedIndexState = lastFocusedCwIndex,
-                    cardWidth = classicContinueWatchingCardWidth,
-                    imageHeight = classicContinueWatchingImageHeight,
-                    cardStyle = uiState.continueWatchingCardStyle,
-                    cornerRadius = posterCardStyle.cornerRadius,
-                    posterTitleOverride = classicPosterTitleStyle,
-                    listState = cwListState
-                )
+                            }
+                            val season = when (item) {
+                                is ContinueWatchingItem.InProgress -> item.progress.season
+                                is ContinueWatchingItem.NextUp -> item.info.seedSeason
+                            }
+                            val episode = when (item) {
+                                is ContinueWatchingItem.InProgress -> item.progress.episode
+                                is ContinueWatchingItem.NextUp -> item.info.seedEpisode
+                            }
+                            val isNextUp = item is ContinueWatchingItem.NextUp
+                            onRemoveContinueWatching(contentId, season, episode, isNextUp)
+                        },
+                        focusedItemIndex = when {
+                            focusState.hasSavedFocus && focusState.focusedRowIndex == -1 -> focusState.focusedItemIndex
+                            shouldRequestInitialFocus && !heroVisible -> 0
+                            else -> -1
+                        },
+                        onItemFocused = { itemIndex ->
+                            currentFocusSnapshot.rowIndex = -1
+                            currentFocusSnapshot.itemIndex = itemIndex
+                            currentFocusSnapshot.rowKey = "continue_watching"
+                            activeRowKeyState.value = "continue_watching"
+                            cwFocusedIndex.intValue = itemIndex
+                            onFocusedRowKeyChanged(null)
+                            if (uiState.classicFocusGradientEnabled) {
+                                focusedArtwork = uiState.continueWatchingItems.getOrNull(itemIndex)
+                                    ?.toClassicFocusArtwork(uiState.focusedPosterBackdropExpandEnabled)
+                            }
+                        },
+                        blurUnwatchedEpisodes = uiState.blurUnwatchedEpisodes,
+                        useEpisodeThumbnails = uiState.useEpisodeThumbnailsInCw,
+                        focusRequesters = cwItemFocusRequesters,
+                        rowFocusRequester = cwRowFocusRequester,
+                        lastFocusedIndexState = lastFocusedCwIndex,
+                        cardWidth = classicContinueWatchingCardWidth,
+                        imageHeight = classicContinueWatchingImageHeight,
+                        cardStyle = uiState.continueWatchingCardStyle,
+                        cornerRadius = posterCardStyle.cornerRadius,
+                        posterTitleOverride = classicPosterTitleStyle,
+                        listState = cwListState
+                    )
+                }
             }
         }
 

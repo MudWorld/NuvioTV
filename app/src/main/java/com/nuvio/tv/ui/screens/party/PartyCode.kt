@@ -34,6 +34,9 @@ import androidx.compose.material.icons.automirrored.rounded.Backspace
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -176,13 +179,15 @@ internal fun CodeKeypad(
     submitFocusRequester: FocusRequester,
     modifier: Modifier = Modifier,
 ) {
+    // WatchParty: switch between the 6-character code and the 4-digit PIN pad
+    var digitMode by remember { mutableStateOf(false) }
     Column(
         modifier = modifier.onPreviewKeyEvent { event ->
             val native = event.nativeKeyEvent
             if (!enabled || native.isCtrlPressed || native.isAltPressed || native.isMetaPressed) return@onPreviewKeyEvent false
             val character = native.unicodeChar.toChar().uppercaseChar()
             when {
-                character in PARTY_CODE_ALPHABET -> {
+                character in PARTY_CODE_ALPHABET || character == '0' || character == '1' -> {
                     if (native.action == KeyEvent.ACTION_DOWN) onKey(character)
                     true
                 }
@@ -199,7 +204,8 @@ internal fun CodeKeypad(
             modifier = Modifier.settingsOptionRow(firstKeyFocusRequester),
             verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm),
         ) {
-            PARTY_CODE_ALPHABET.chunked(KEYPAD_COLUMNS).forEachIndexed { rowIndex, row ->
+            val keys = if (digitMode) "1234567890".chunked(5) else PARTY_CODE_ALPHABET.chunked(KEYPAD_COLUMNS)
+            keys.forEachIndexed { rowIndex, row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm)) {
                     row.forEachIndexed { columnIndex, character ->
                         KeypadButton(
@@ -224,6 +230,17 @@ internal fun CodeKeypad(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm)) {
             KeypadButton(
+                onClick = { digitMode = !digitMode },
+                enabled = enabled,
+                modifier = Modifier.weight(1f),
+            ) {
+                Text(
+                    text = if (digitMode) "ABC" else "PIN",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            KeypadButton(
                 onClick = onDelete,
                 enabled = enabled,
                 modifier = Modifier.weight(1f),
@@ -239,7 +256,7 @@ internal fun CodeKeypad(
                 enabled = enabled && canSubmit && !busy,
                 primary = true,
                 modifier = Modifier
-                    .weight(3f)
+                    .weight(2f)
                     .focusRequester(submitFocusRequester),
             ) {
                 Text(
