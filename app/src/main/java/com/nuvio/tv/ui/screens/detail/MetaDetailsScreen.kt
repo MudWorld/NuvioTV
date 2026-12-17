@@ -849,6 +849,9 @@ fun MetaDetailsScreen(
                     PlaybackHandoffBackdrop(backdropUrl = heroBackdropUrl ?: meta.backdropUrl)
                 }
                 val wpContext = LocalContext.current
+                val wpFriendsRepo = com.nuvio.tv.watchparty.friends.FriendsRepository.instance
+                val wpFriendsAvailable = wpFriendsRepo?.available?.collectAsStateWithLifecycle()?.value == true
+                var wpShowSendToFriends by remember { mutableStateOf(false) }
                 val wpTitleModes by com.nuvio.tv.watchparty.WatchPartyLanguagePrefs.titleModes.collectAsStateWithLifecycle()
                 val wpGlobalMode by com.nuvio.tv.watchparty.WatchPartyLanguagePrefs.mode.collectAsStateWithLifecycle()
                 val wpOverride = com.nuvio.tv.watchparty.TitleLanguageOverrides.resolve(wpTitleModes, meta.id)
@@ -870,7 +873,9 @@ fun MetaDetailsScreen(
                             },
                             Toast.LENGTH_SHORT
                         ).show()
-                    }
+                    },
+                    showSendToFriends = wpFriendsAvailable,
+                    onSendToFriends = { wpShowSendToFriends = true },
                 )
                 val wpShowFiller by com.nuvio.tv.watchparty.WatchPartyPlayerPrefs.showFillerBadges.collectAsStateWithLifecycle()
                 val wpSeasonVideos = uiState.episodesForSeason
@@ -1129,6 +1134,22 @@ fun MetaDetailsScreen(
                         onNavigateToTmdbEntityBrowse = onNavigateToTmdbEntityBrowse,
                         onNavigateToDetail = onNavigateToDetail,
                         onPosterLongPress = { item -> viewModel.posterOptions.show(item, null) }
+                    )
+                }
+                if (wpShowSendToFriends && wpFriendsRepo != null) {
+                    com.nuvio.tv.watchparty.friends.SendToFriendsDialog(
+                        friends = wpFriendsRepo,
+                        media = com.nuvio.tv.watchparty.friends.FriendMedia(
+                            type = meta.apiType,
+                            metaId = meta.id,
+                            metaType = meta.apiType,
+                            title = meta.name,
+                            poster = meta.poster,
+                            background = meta.backdropUrl,
+                            releaseInfo = meta.releaseInfo,
+                            description = meta.description,
+                        ),
+                        onDismiss = { wpShowSendToFriends = false }
                     )
                 }
             }

@@ -708,7 +708,7 @@ internal suspend fun HomeViewModel.updateCatalogRowsPipeline() {
             }
         }
 
-        CatalogUpdateResult(computedDisplayRows, computedHeroItems, emptyList(), orderedRows)
+        CatalogUpdateResult(computedDisplayRows + watchPartyFriendsRows(), computedHeroItems, emptyList(), orderedRows)
     }
 
     _fullCatalogRows.update { rows ->
@@ -792,7 +792,7 @@ internal suspend fun HomeViewModel.updateCatalogRowsPipeline() {
                 }
             }
         }
-    }.let(::watchPartyPlaceFolderRows)
+    }.let(::watchPartyPlaceFolderRows).let { watchPartyPlaceFriendsRows(it, watchPartyFriendsRows()) }
 
     val nextGridItems = if (currentLayout == HomeLayout.GRID) {
         val posterCardWidthDp = _uiState.value.posterCardWidthDp
@@ -822,7 +822,8 @@ internal suspend fun HomeViewModel.updateCatalogRowsPipeline() {
                             ))
                             // Show "See All" if there are more items than fit in the
                             // displayed rows, or the API indicates more pages exist.
-                            val showSeeAll = row.hasMore || row.items.size > maxDisplaySlots
+                            val showSeeAll = (row.hasMore || row.items.size > maxDisplaySlots) &&
+                                row.addonId != WatchPartyFriendsAddonId
                             val rawMax = if (showSeeAll) maxDisplaySlots - 1 else maxDisplaySlots
                             val displayItems = row.items.take(rawMax)
                             displayItems.forEach { item ->

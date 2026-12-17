@@ -605,8 +605,8 @@ internal fun catalogRowTitle(
     strTypeSeries: String = ""
 ): String {
     val catalogName = row.catalogName.replaceFirstChar { it.uppercase() }
-    // A collection folder ("Netflix") holds movies and series, so no type suffix.
-    if (!showCatalogTypeSuffix || row.addonId == WatchPartyFolderAddonId) return catalogName
+    // A collection folder ("Netflix") or friends row holds movies and series, so no type suffix.
+    if (!showCatalogTypeSuffix || row.addonId == WatchPartyFolderAddonId || row.addonId == WatchPartyFriendsAddonId) return catalogName
     val typeLabel = when (row.apiType.lowercase()) {
         "movie" -> strTypeMovie.ifBlank { row.apiType.replaceFirstChar { it.uppercase() } }
         "series" -> strTypeSeries.ifBlank { row.apiType.replaceFirstChar { it.uppercase() } }

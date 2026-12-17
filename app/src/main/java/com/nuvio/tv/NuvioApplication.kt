@@ -52,6 +52,7 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
     @Inject lateinit var sourceHistoryService: com.nuvio.tv.core.sync.SourceHistoryService
     @Inject lateinit var animeFillerRepository: com.nuvio.tv.watchparty.AnimeFillerRepository
     @Inject lateinit var deviceRemoteChannel: com.nuvio.tv.core.party.DeviceRemoteChannel
+    @Inject lateinit var friendsRepository: com.nuvio.tv.watchparty.friends.FriendsRepository
 
     companion object {
         /**
@@ -102,7 +103,9 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
         LocaleCache.localeTag = tag ?: ""
         com.nuvio.tv.watchparty.WatchPartyLanguagePrefs.init(this)
         com.nuvio.tv.watchparty.WatchPartyPlayerPrefs.init(this)
+        com.nuvio.tv.watchparty.friends.FriendsPrefs.init(this)
         deviceRemoteChannel.start()
+        friendsRepository.start()
     }
 
     override fun newImageLoader(context: android.content.Context): ImageLoader {

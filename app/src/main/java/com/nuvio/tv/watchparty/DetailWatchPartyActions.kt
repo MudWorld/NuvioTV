@@ -12,6 +12,8 @@ data class DetailWatchPartyActions(
     val languageLabel: String? = null,
     val languageOverridden: Boolean = false,
     val onCycleLanguage: () -> Unit = {},
+    val showSendToFriends: Boolean = false,
+    val onSendToFriends: () -> Unit = {},
 )
 
 val LocalDetailWatchPartyActions = compositionLocalOf { DetailWatchPartyActions() }

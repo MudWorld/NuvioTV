@@ -53,6 +53,7 @@ import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LiveTv
+import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -244,7 +245,9 @@ data class DrawerItem(
     /** WatchParty: round logo for collection folders, shown instead of the icon. */
     val imageUrl: String? = null,
     /** WatchParty: section heading shown above this item ("Sammlungen"). */
-    val sectionTitle: String? = null
+    val sectionTitle: String? = null,
+    /** WatchParty: optional badge count (e.g. unread friend messages / requests). */
+    val badgeCount: Int = 0
 )
 
 private data class MainUiPrefs(
@@ -336,6 +339,9 @@ open class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var partyRepository: PartyRepository
+
+    @Inject
+    lateinit var friendsRepository: com.nuvio.tv.watchparty.friends.FriendsRepository
 
     private val pendingDeepLinkUrl = MutableStateFlow<String?>(null)
     private val pendingLaunchIntent = MutableStateFlow<Intent?>(null)
@@ -1036,12 +1042,17 @@ open class MainActivity : ComponentActivity() {
                     val sidebarCollections = remember(allCollections, sidebarCollectionIds) {
                         sidebarCollectionIds.mapNotNull { id -> allCollections.firstOrNull { it.id == id } }
                     }
-                    val rootRoutes = remember(discoverLocation) {
+                    val friendsAvailable by friendsRepository.available.collectAsState()
+                    val friendsState by friendsRepository.state.collectAsState()
+                    val rootRoutes = remember(discoverLocation, friendsAvailable) {
                         buildSet {
                             add(Screen.Home.route)
                             add(Screen.Search.route)
                             add(Screen.Library.route)
                             add("watchparty_livetv")
+                            if (friendsAvailable) {
+                                add(Screen.Friends.route)
+                            }
                             add(Screen.Settings.route)
                             if (discoverLocation == DiscoverLocation.IN_SIDEBAR) {
                                 add(Screen.Discover.route)
@@ -1061,7 +1072,9 @@ open class MainActivity : ComponentActivity() {
                         strNavLibrary,
                         strNavSettings,
                         discoverLocation,
-                        sidebarCollections
+                        sidebarCollections,
+                        friendsAvailable,
+                        friendsState.badge
                     ) {
                         buildList {
                             add(
@@ -1101,6 +1114,16 @@ open class MainActivity : ComponentActivity() {
                                     icon = Icons.Default.LiveTv
                                 )
                             )
+                            if (friendsAvailable) {
+                                add(
+                                    DrawerItem(
+                                        route = Screen.Friends.route,
+                                        label = com.nuvio.tv.watchparty.Wp.t("Freunde", "Friends"),
+                                        icon = Icons.Default.People,
+                                        badgeCount = friendsState.badge
+                                    )
+                                )
+                            }
                             add(
                                 DrawerItem(
                                     route = Screen.Settings.route,
@@ -1233,6 +1256,10 @@ open class MainActivity : ComponentActivity() {
                                 )
                             }
 
+                            com.nuvio.tv.watchparty.friends.FriendsNoticesHost(
+                                friends = friendsRepository
+                            )
+
                             val isTrailerPlaying by trailerPlayerPool.isTrailerPlaying.collectAsState()
                             LaunchedEffect(isTrailerPlaying) {
                                 if (!isTrailerPlaying) ambientIdleController.onInteraction()
@@ -1306,6 +1333,7 @@ open class MainActivity : ComponentActivity() {
         ambientIdleController.dismiss()
         if (::jankStats.isInitialized) jankStats.isTrackingEnabled = true
         memberAccessRepository.refreshIfStale()
+        friendsRepository.onAppForeground()
         lifecycleScope.launch {
             deviceSessionRegistration.requestForegroundRegistration()
             startupSyncService.requestForegroundSync()
@@ -1342,6 +1370,7 @@ open class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         super.onPause()
+        friendsRepository.onAppBackground()
         if (::jankStats.isInitialized) jankStats.isTrackingEnabled = false
     }
 
@@ -1626,6 +1655,7 @@ private fun LegacySidebarScaffold(
                                     label = item.label,
                                     iconRes = item.iconRes,
                                     icon = item.icon,
+                                    badgeCount = item.badgeCount,
                                     selected = selectedDrawerRoute == item.route,
                                     expanded = isExpanded,
                                     onClick = {
@@ -1729,6 +1759,7 @@ private fun LegacySidebarButton(
     label: String,
     iconRes: Int?,
     icon: ImageVector?,
+    badgeCount: Int = 0,
     selected: Boolean,
     expanded: Boolean,
     modifier: Modifier = Modifier,
@@ -1824,7 +1855,24 @@ private fun LegacySidebarButton(
                 textAlign = TextAlign.Start,
                 modifier = Modifier
                     .align(Alignment.CenterStart)
-                    .padding(start = 54.dp, end = 14.dp)
+                    .padding(start = 54.dp, end = if (badgeCount > 0) 44.dp else 14.dp)
+            )
+            if (badgeCount > 0) {
+                com.nuvio.tv.watchparty.friends.FriendUnreadBadge(
+                    count = badgeCount,
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .padding(end = 10.dp)
+                )
+            }
+        } else if (badgeCount > 0) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = (-10).dp, y = 10.dp)
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFFE11D48))
             )
         }
     }

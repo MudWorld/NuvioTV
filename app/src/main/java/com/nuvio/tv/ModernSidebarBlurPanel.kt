@@ -225,6 +225,7 @@ internal fun ModernSidebarBlurPanel(
                             iconRes = item.iconRes,
                             icon = item.icon,
                             imageUrl = item.imageUrl,
+                            badgeCount = item.badgeCount,
                             compact = hasSections,
                             selected = selectedDrawerRoute == item.route,
                             focusEnabled = keepSidebarFocusDuringCollapse,
@@ -253,6 +254,7 @@ private fun SidebarNavigationItem(
     iconRes: Int?,
     icon: ImageVector?,
     imageUrl: String? = null,
+    badgeCount: Int = 0,
     compact: Boolean = false,
     selected: Boolean,
     focusEnabled: Boolean,
@@ -409,6 +411,12 @@ private fun SidebarNavigationItem(
                 .weight(1f)
                 .graphicsLayer { alpha = labelAlpha }
         )
+        if (badgeCount > 0) {
+            com.nuvio.tv.watchparty.friends.FriendUnreadBadge(
+                count = badgeCount,
+                modifier = Modifier.graphicsLayer { alpha = labelAlpha }
+            )
+        }
         }
     }
 }

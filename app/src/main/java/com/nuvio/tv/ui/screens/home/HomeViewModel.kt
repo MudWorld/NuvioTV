@@ -382,6 +382,7 @@ class HomeViewModel @Inject constructor(
             observeBlurUnwatchedEpisodes()
             observeProgressSourceChanges()
             observeCollections()
+            observeWatchPartyFriends()
             observeInstalledAddons()
             observeManualAddonRefresh()
 

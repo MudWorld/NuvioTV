@@ -44,3 +44,37 @@ internal fun PlayerRuntimeController.startRemoteControlBridge() {
     }
     remoteBridgeJob = reporter
 }
+
+/**
+ * WatchParty Build 19: reports active playback (`friends_activity`) while watching
+ * and supplies the current title when a friend asks to watch along.
+ */
+internal fun PlayerRuntimeController.startFriendsActivityBridge() {
+    val friends = com.nuvio.tv.watchparty.friends.FriendsRepository.instance ?: return
+    if (canUseParty) {
+        friends.setPlayer { currentPartyMedia() }
+    }
+    val job = scope.launch {
+        while (isActive) {
+            val state = _uiState.value
+            val timeline = playbackTimeline.value
+            val ready = canUseParty &&
+                (state.isPlaying || timeline.currentPosition > 0L || timeline.duration > 0L) &&
+                state.error == null &&
+                !state.playbackEnded
+            if (ready) {
+                friends.reportActivity(
+                    media = currentPartyMedia(),
+                    positionMs = timeline.currentPosition,
+                    durationMs = timeline.duration,
+                    paused = !state.isPlaying,
+                )
+            }
+            delay(2_000L)
+        }
+    }
+    job.invokeOnCompletion {
+        friends.setPlayer(null)
+    }
+    friendsActivityJob = job
+}

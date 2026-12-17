@@ -4,6 +4,7 @@ import com.nuvio.tv.ui.theme.NuvioMotion
 
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -328,6 +329,14 @@ fun HeroContentSection(
                                 label = label,
                                 overridden = wpActions.languageOverridden,
                                 onClick = wpActions.onCycleLanguage,
+                                onFocused = onHeroActionFocused
+                            )
+                        }
+                        if (wpActions.showSendToFriends) {
+                            ActionIconButton(
+                                icon = Icons.AutoMirrored.Filled.Send,
+                                contentDescription = com.nuvio.tv.watchparty.Wp.t("An Freunde senden", "Send to friends"),
+                                onClick = wpActions.onSendToFriends,
                                 onFocused = onHeroActionFocused
                             )
                         }

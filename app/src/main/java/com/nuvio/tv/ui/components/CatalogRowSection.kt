@@ -86,7 +86,8 @@ fun CatalogRowSection(
     catalogRow: CatalogRow,
     onItemClick: (String, String, String) -> Unit,
     onSeeAll: () -> Unit = {},
-    showSeeAll: Boolean = catalogRow.hasMore || catalogRow.items.size >= 15,
+    showSeeAll: Boolean = catalogRow.hasMore ||
+        (catalogRow.items.size >= 15 && catalogRow.addonId != com.nuvio.tv.ui.screens.home.WatchPartyFriendsAddonId),
     seeAllLabel: String? = null,
     posterCardStyle: PosterCardStyle = PosterCardDefaults.Style,
     showPosterLabels: Boolean = true,
@@ -272,10 +273,15 @@ fun CatalogRowSection(
         val raw = catalogRow.rawType.takeIf { it.isNotBlank() } ?: catalogRow.apiType
         localizedContentType(catalogContext, raw)
     }
-    val catalogTitle = remember(catalogRow.catalogName, typeLabel, showCatalogTypeSuffix) {
+    val catalogTitle = remember(catalogRow.catalogName, catalogRow.addonId, typeLabel, showCatalogTypeSuffix) {
         val formattedName = catalogRow.catalogName.replaceFirstChar { it.uppercase() }
         if (formattedName.isBlank()) ""
-        else if (showCatalogTypeSuffix && typeLabel.isNotEmpty()) "$formattedName - $typeLabel" else formattedName
+        else if (
+            showCatalogTypeSuffix &&
+            typeLabel.isNotEmpty() &&
+            catalogRow.addonId != com.nuvio.tv.ui.screens.home.WatchPartyFriendsAddonId &&
+            catalogRow.addonId != com.nuvio.tv.ui.screens.home.WatchPartyFolderAddonId
+        ) "$formattedName - $typeLabel" else formattedName
     }
 
     Column(modifier = modifier.fillMaxWidth().then(

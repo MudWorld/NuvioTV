@@ -469,6 +469,7 @@ class PlayerRuntimeController(
     internal var silentFallbackLoadRequested: Boolean = false
     internal var sleepTimerEndOfEpisode: Boolean = false
     internal var remoteBridgeJob: Job? = null
+    internal var friendsActivityJob: Job? = null
     internal var startupLoadingReportJob: Job? = null
     internal var sourceStreamsJob: Job? = null
     internal var sourceBadgeJob: Job? = null
@@ -834,6 +835,10 @@ class PlayerRuntimeController(
     }
 
     fun onCleared() {
+        friendsActivityJob?.cancel()
+        friendsActivityJob = null
+        remoteBridgeJob?.cancel()
+        remoteBridgeJob = null
         playerSession.close()
         stopServerPlayback()
         releasePlayer()
@@ -854,6 +859,7 @@ class PlayerRuntimeController(
     init {
         startSilentFallbackWatcher()
         startRemoteControlBridge()
+        startFriendsActivityBridge()
     }
 }
 

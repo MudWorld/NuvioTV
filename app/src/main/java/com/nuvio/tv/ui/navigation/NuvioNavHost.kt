@@ -97,9 +97,14 @@ private fun PlaybackNavHost(
 
     fun openPartyMedia(media: PartyMedia) {
         if (navController.currentDestination?.route?.startsWith("player/") == true) navController.popBackStack()
+        val resolvedVideoId = media.videoId ?: if (media.season != null && media.episode != null) {
+            "${media.metaId}:${media.season}:${media.episode}"
+        } else {
+            media.metaId
+        }
         navController.navigate(
             Screen.Stream.createRoute(
-                videoId = media.videoId ?: media.metaId,
+                videoId = resolvedVideoId,
                 contentType = media.type,
                 title = media.title,
                 poster = media.poster,
@@ -113,6 +118,44 @@ private fun PlaybackNavHost(
                 manualSelection = true
             )
         )
+    }
+
+    val friendsViewModel: com.nuvio.tv.watchparty.friends.FriendsViewModel = androidx.hilt.navigation.compose.hiltViewModel()
+    val pendingFriendJoin by friendsViewModel.friends.pendingJoin.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(pendingFriendJoin?.id) {
+        val invite = pendingFriendJoin ?: return@LaunchedEffect
+        friendsViewModel.friends.clearPendingJoin(invite.id)
+        val code = invite.code?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
+        val err = friendsViewModel.party.join(code)
+        if (err != null) {
+            val msg = when (err) {
+                com.nuvio.tv.core.party.PartyError.NotFound,
+                com.nuvio.tv.core.party.PartyError.Ended -> com.nuvio.tv.watchparty.Wp.t(
+                    "Diese Watch Party ist leider nicht mehr aktiv",
+                    "This Watch Party is no longer active"
+                )
+                com.nuvio.tv.core.party.PartyError.Full -> com.nuvio.tv.watchparty.Wp.t(
+                    "Diese Watch Party ist voll",
+                    "This Watch Party is full"
+                )
+                com.nuvio.tv.core.party.PartyError.SignInRequired -> com.nuvio.tv.watchparty.Wp.t(
+                    "Bitte zuerst im WatchParty-Konto anmelden",
+                    "Please sign in to your WatchParty account first"
+                )
+                else -> com.nuvio.tv.watchparty.Wp.t(
+                    "Watch Party konnte nicht beigetreten werden",
+                    "Could not join Watch Party"
+                )
+            }
+            android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_SHORT).show()
+            return@LaunchedEffect
+        }
+        val media = friendsViewModel.party.state.value.party?.media
+        if (media != null) {
+            openPartyMedia(media)
+        } else {
+            navController.navigate(Screen.WatchParty.createRoute(code))
+        }
     }
 
     // WatchParty item 21: "Auf TV abspielen" from the iPhone/iPad remote opens the title here and plays it
@@ -1264,6 +1307,15 @@ private fun PlaybackNavHost(
                 }
             )
         }
+        composable(Screen.Friends.route) {
+            com.nuvio.tv.watchparty.friends.FriendsScreen(
+                showBuiltInHeader = !hideBuiltInHeaders,
+                onNavigateToDetail = { itemId, itemType ->
+                    navController.navigate(Screen.Detail.createRoute(itemId, itemType))
+                }
+            )
+        }
+
         composable(Screen.Library.route) {
             LibraryScreen(
                 showBuiltInHeader = !hideBuiltInHeaders,
