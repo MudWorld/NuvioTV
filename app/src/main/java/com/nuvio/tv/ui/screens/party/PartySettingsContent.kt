@@ -37,7 +37,8 @@ fun PartySettingsContent(
     val canUse by viewModel.party.canUse.collectAsStateWithLifecycle()
     val party = state.party
     val friendsRepo = FriendsRepository.instance
-    val friendsAvailable = friendsRepo?.available?.collectAsStateWithLifecycle()?.value == true
+    val friendsAccountAvailable = friendsRepo?.accountAvailable?.collectAsStateWithLifecycle()?.value == true
+    val friendsPrefs by com.nuvio.tv.watchparty.friends.FriendsPrefs.state.collectAsStateWithLifecycle()
     var showFriendsSettings by remember { mutableStateOf(false) }
     val rowModifier = if (initialFocusRequester != null) Modifier.focusRequester(initialFocusRequester) else Modifier
 
@@ -69,14 +70,15 @@ fun PartySettingsContent(
                 )
             }
         }
-        if (friendsAvailable && friendsRepo != null) {
+        if (friendsAccountAvailable && friendsRepo != null) {
             SettingsGroupCard {
                 SettingsActionRow(
                     title = Wp.t("Freunde & Sichtbarkeit", "Friends & Visibility"),
                     subtitle = Wp.t(
-                        "Sichtbarkeit, Merkliste teilen und Mitteilungen festlegen",
-                        "Configure visibility, watchlist sharing, and notifications",
+                        "Freundesliste auf diesem TV, Sichtbarkeit und Mitteilungen",
+                        "Friends list on this TV, visibility, and notifications",
                     ),
+                    value = if (friendsPrefs.enabledOnTv) Wp.t("An", "On") else Wp.t("Aus", "Off"),
                     onClick = { showFriendsSettings = true },
                     leadingIcon = Icons.Rounded.People,
                 )

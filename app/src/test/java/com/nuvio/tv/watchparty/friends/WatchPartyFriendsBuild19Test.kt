@@ -127,7 +127,15 @@ class WatchPartyFriendsBuild19Test {
 
     @Test
     fun prefs_encodeDecodeAndQuietWhileWatching() {
+        assertFalse(FriendsPreferences().enabledOnTv)
+        assertFalse(FriendsPrefs.decode("{}").enabledOnTv)
+        FriendNoticeKind.entries.forEach { kind ->
+            assertFalse(FriendsPreferences().allows(kind, "u1", watching = false))
+            assertFalse(FriendsPreferences().allows(kind, "u1", watching = true))
+        }
+
         val prefs = FriendsPreferences(
+            enabledOnTv = true,
             notifyMessages = true,
             notifyOnline = false,
             notifyWatching = true,

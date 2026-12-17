@@ -109,9 +109,17 @@ class FriendsRepository @Inject constructor(
         (auth as? AuthState.FullAccount)?.userId
     }.distinctUntilChanged().stateIn(scope, SharingStarted.Eagerly, null)
 
-    /** True when the signed-in account and profile 1 support the friends feature. */
-    val available: StateFlow<Boolean> = account.map { it != null }
+    /** True when the signed-in account and profile 1 support friends (used for activity reporting & settings). */
+    val accountAvailable: StateFlow<Boolean> = account.map { it != null }
         .stateIn(scope, SharingStarted.Eagerly, false)
+
+    /** True when this TV should show the friends UI, home rows, send button and notices. */
+    val available: StateFlow<Boolean> = combine(
+        account,
+        FriendsPrefs.state.map { it.enabledOnTv }.distinctUntilChanged(),
+    ) { userId, enabled ->
+        userId != null && enabled
+    }.distinctUntilChanged().stateIn(scope, SharingStarted.Eagerly, false)
 
     @Volatile private var started = false
     private var channel: RealtimeChannel? = null
@@ -136,7 +144,12 @@ class FriendsRepository @Inject constructor(
         if (started) return
         started = true
         scope.launch {
-            account.collectLatest { userId ->
+            combine(
+                account,
+                FriendsPrefs.state.map { it.enabledOnTv }.distinctUntilChanged(),
+            ) { userId, enabled ->
+                if (enabled) userId else null
+            }.distinctUntilChanged().collectLatest { userId ->
                 close()
                 if (userId != null) runSession(userId)
             }
@@ -147,7 +160,7 @@ class FriendsRepository @Inject constructor(
         scope.launch {
             inForeground = true
             openChat?.let { markRead(it) }
-            if (account.value != null) {
+            if (available.value) {
                 refresh()
                 refreshHome()
             }
@@ -162,10 +175,18 @@ class FriendsRepository @Inject constructor(
 
     fun refreshNow() {
         scope.launch {
-            if (account.value != null) {
+            if (available.value) {
                 refresh()
                 refreshHome()
             }
+        }
+    }
+
+    fun refreshSettingsIfNeeded() {
+        scope.launch {
+            if (!accountAvailable.value || _state.value.loaded) return@launch
+            val snapshot = call { api.state(null) } ?: return@launch
+            _state.update { it.copy(me = snapshot.me) }
         }
     }
 
@@ -210,7 +231,7 @@ class FriendsRepository @Inject constructor(
         scope.launch {
             _state.update { it.copy(me = it.me.copy(visibility = visibility)) }
             call { api.settings(visibility, null) }
-            refresh()
+            if (available.value) refresh()
         }
     }
 
@@ -218,7 +239,7 @@ class FriendsRepository @Inject constructor(
         scope.launch {
             _state.update { it.copy(me = it.me.copy(shareLibrary = share)) }
             call { api.settings(null, share) }
-            refresh()
+            if (available.value) refresh()
         }
     }
 
@@ -410,9 +431,9 @@ class FriendsRepository @Inject constructor(
         }
     }
 
-    /** Called periodically by the player; sends immediate changes and 40s keepalives. */
+    /** Called periodically by the player; sends immediate changes and 40s keepalives even when TV UI is off. */
     fun reportActivity(media: PartyMedia, positionMs: Long, durationMs: Long, paused: Boolean) {
-        if (!available.value) return
+        if (!accountAvailable.value) return
         scope.launch {
             val now = System.currentTimeMillis()
             if (!activityGate.shouldSend(media.key, paused, positionMs, now)) return@launch

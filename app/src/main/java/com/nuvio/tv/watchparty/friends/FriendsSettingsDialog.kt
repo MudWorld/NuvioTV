@@ -52,7 +52,10 @@ internal fun FriendsSettingsDialog(
 ) {
     val state by friends.state.collectAsStateWithLifecycle()
     val firstFocusRequester = remember { FocusRequester() }
-    LaunchedEffect(Unit) { firstFocusRequester.requestFocusAfterFrames() }
+    LaunchedEffect(Unit) {
+        friends.refreshSettingsIfNeeded()
+        firstFocusRequester.requestFocusAfterFrames()
+    }
 
     NuvioDialog(
         onDismiss = onDismiss,
@@ -93,6 +96,19 @@ fun FriendsSettingsContent(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md),
     ) {
+        SettingsGroupCard {
+            SettingsToggleRow(
+                title = Wp.t("Freundesliste auf diesem Fernseher", "Friends list on this TV"),
+                subtitle = Wp.t(
+                    "Zeigt Freunde-Menü, Startseiten-Reihen und alle Mitteilungen auf diesem Gerät. Freunde sehen trotzdem weiter, was du guckst.",
+                    "Shows Friends menu, home rows and notices on this TV. Friends can still see what you watch.",
+                ),
+                checked = prefs.enabledOnTv,
+                onToggle = { FriendsPrefs.update { it.copy(enabledOnTv = !it.enabledOnTv) } },
+                modifier = if (firstFocusRequester != null) Modifier.focusRequester(firstFocusRequester) else Modifier,
+            )
+        }
+
         Text(
             text = Wp.t("Sichtbarkeit", "Visibility"),
             style = MaterialTheme.typography.titleSmall,
@@ -106,9 +122,7 @@ fun FriendsSettingsContent(
                 label = Wp.t("Alles", "Everything"),
                 selected = me.visibility == FriendsMe.VISIBILITY_ALL,
                 onClick = { friends.setVisibility(FriendsMe.VISIBILITY_ALL) },
-                modifier = Modifier
-                    .weight(1f)
-                    .then(if (firstFocusRequester != null) Modifier.focusRequester(firstFocusRequester) else Modifier),
+                modifier = Modifier.weight(1f),
             )
             SettingsChoiceChip(
                 label = Wp.t("Nur online", "Online only"),
@@ -136,51 +150,53 @@ fun FriendsSettingsContent(
             )
         }
 
-        Text(
-            text = Wp.t("Mitteilungen", "Notifications"),
-            style = MaterialTheme.typography.titleSmall,
-            color = NuvioTheme.colors.TextSecondary,
-        )
-        SettingsGroupCard {
-            SettingsToggleRow(
-                title = Wp.t("Nachrichten", "Messages"),
-                subtitle = null,
-                checked = prefs.notifyMessages,
-                onToggle = { FriendsPrefs.update { it.copy(notifyMessages = !it.notifyMessages) } },
+        if (prefs.enabledOnTv) {
+            Text(
+                text = Wp.t("Mitteilungen", "Notifications"),
+                style = MaterialTheme.typography.titleSmall,
+                color = NuvioTheme.colors.TextSecondary,
             )
-            SettingsToggleRow(
-                title = Wp.t("Freunde online", "Friends online"),
-                subtitle = null,
-                checked = prefs.notifyOnline,
-                onToggle = { FriendsPrefs.update { it.copy(notifyOnline = !it.notifyOnline) } },
-            )
-            SettingsToggleRow(
-                title = Wp.t("Was Freunde gucken", "What friends are watching"),
-                subtitle = null,
-                checked = prefs.notifyWatching,
-                onToggle = { FriendsPrefs.update { it.copy(notifyWatching = !it.notifyWatching) } },
-            )
-            SettingsToggleRow(
-                title = Wp.t("Einladungen & Mitgucken", "Invites & watch along"),
-                subtitle = null,
-                checked = prefs.notifyInvites,
-                onToggle = { FriendsPrefs.update { it.copy(notifyInvites = !it.notifyInvites) } },
-            )
-            SettingsToggleRow(
-                title = Wp.t("Empfehlungen", "Recommendations"),
-                subtitle = null,
-                checked = prefs.notifyRecommendations,
-                onToggle = { FriendsPrefs.update { it.copy(notifyRecommendations = !it.notifyRecommendations) } },
-            )
-            SettingsToggleRow(
-                title = Wp.t("Beim Gucken ruhig", "Quiet while watching"),
-                subtitle = Wp.t(
-                    "Während ein Titel läuft nur Einladungen zeigen",
-                    "Only show invitations while something is playing",
-                ),
-                checked = prefs.quietWhileWatching,
-                onToggle = { FriendsPrefs.update { it.copy(quietWhileWatching = !it.quietWhileWatching) } },
-            )
+            SettingsGroupCard {
+                SettingsToggleRow(
+                    title = Wp.t("Nachrichten", "Messages"),
+                    subtitle = null,
+                    checked = prefs.notifyMessages,
+                    onToggle = { FriendsPrefs.update { it.copy(notifyMessages = !it.notifyMessages) } },
+                )
+                SettingsToggleRow(
+                    title = Wp.t("Freunde online", "Friends online"),
+                    subtitle = null,
+                    checked = prefs.notifyOnline,
+                    onToggle = { FriendsPrefs.update { it.copy(notifyOnline = !it.notifyOnline) } },
+                )
+                SettingsToggleRow(
+                    title = Wp.t("Was Freunde gucken", "What friends are watching"),
+                    subtitle = null,
+                    checked = prefs.notifyWatching,
+                    onToggle = { FriendsPrefs.update { it.copy(notifyWatching = !it.notifyWatching) } },
+                )
+                SettingsToggleRow(
+                    title = Wp.t("Einladungen & Mitgucken", "Invites & watch along"),
+                    subtitle = null,
+                    checked = prefs.notifyInvites,
+                    onToggle = { FriendsPrefs.update { it.copy(notifyInvites = !it.notifyInvites) } },
+                )
+                SettingsToggleRow(
+                    title = Wp.t("Empfehlungen", "Recommendations"),
+                    subtitle = null,
+                    checked = prefs.notifyRecommendations,
+                    onToggle = { FriendsPrefs.update { it.copy(notifyRecommendations = !it.notifyRecommendations) } },
+                )
+                SettingsToggleRow(
+                    title = Wp.t("Beim Gucken ruhig", "Quiet while watching"),
+                    subtitle = Wp.t(
+                        "Während ein Titel läuft nur Einladungen zeigen",
+                        "Only show invitations while something is playing",
+                    ),
+                    checked = prefs.quietWhileWatching,
+                    onToggle = { FriendsPrefs.update { it.copy(quietWhileWatching = !it.quietWhileWatching) } },
+                )
+            }
         }
     }
 }

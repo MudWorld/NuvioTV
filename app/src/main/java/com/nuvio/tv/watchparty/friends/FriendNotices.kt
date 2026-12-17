@@ -8,9 +8,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
 
-/** Kept on this TV only: which notices appear, and which friends are muted. */
+/** Kept on this TV only: whether the friends UI/notices are shown, which notices appear, and muted friends. */
 @Serializable
 data class FriendsPreferences(
+    /** Disabled by default on TV so friends UI & popups stay out of the way unless turned on. */
+    val enabledOnTv: Boolean = false,
     val notifyMessages: Boolean = true,
     val notifyOnline: Boolean = true,
     val notifyWatching: Boolean = true,
@@ -64,6 +66,7 @@ data class FriendNotice(
 
 /** Whether a notice may appear. Invitations and questions get through even while something plays. */
 internal fun FriendsPreferences.allows(kind: FriendNoticeKind, friendId: String, watching: Boolean): Boolean {
+    if (!enabledOnTv) return false
     if (kind == FriendNoticeKind.Info) return true
     if (friendId in mutedFriends) return false
     val wanted = when (kind) {
