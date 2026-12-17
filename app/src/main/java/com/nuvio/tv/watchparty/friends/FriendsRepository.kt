@@ -126,6 +126,8 @@ class FriendsRepository @Inject constructor(
     /** Set by the player: provides current PartyMedia so an incoming "ask" can start a watch party. */
     @Volatile private var playerMediaProvider: (() -> PartyMedia)? = null
 
+    internal val party: PartyRepository get() = partyRepository
+
     init {
         instance = this
     }

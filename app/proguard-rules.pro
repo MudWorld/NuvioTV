@@ -97,6 +97,7 @@
 -keep class io.ktor.** { *; }
 -dontwarn io.ktor.**
 -keep class com.nuvio.tv.data.remote.supabase.** { *; }
+-keep class com.nuvio.tv.watchparty.friends.** { *; }
 # Keep @Serializable classes and their generated serializers
 -keepclassmembers class * {
     kotlinx.serialization.KSerializer serializer(...);

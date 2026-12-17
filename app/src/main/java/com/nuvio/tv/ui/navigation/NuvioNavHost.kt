@@ -120,13 +120,17 @@ private fun PlaybackNavHost(
         )
     }
 
-    val friendsViewModel: com.nuvio.tv.watchparty.friends.FriendsViewModel = androidx.hilt.navigation.compose.hiltViewModel()
-    val pendingFriendJoin by friendsViewModel.friends.pendingJoin.collectAsState()
+    // WatchParty Build 19/20: auto-join Watch Party on accepted friend invite / answered "Mitgucken".
+    // Uses FriendsRepository.instance directly (like DeviceRemoteChannel below) because
+    // LocalViewModelStoreOwner here is the session store wrapper without a Hilt ViewModel factory.
+    val friendsRepo = com.nuvio.tv.watchparty.friends.FriendsRepository.instance
+    val pendingFriendJoin = friendsRepo?.pendingJoin?.collectAsState()?.value
     androidx.compose.runtime.LaunchedEffect(pendingFriendJoin?.id) {
+        val repo = friendsRepo ?: return@LaunchedEffect
         val invite = pendingFriendJoin ?: return@LaunchedEffect
-        friendsViewModel.friends.clearPendingJoin(invite.id)
+        repo.clearPendingJoin(invite.id)
         val code = invite.code?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
-        val err = friendsViewModel.party.join(code)
+        val err = repo.party.join(code)
         if (err != null) {
             val msg = when (err) {
                 com.nuvio.tv.core.party.PartyError.NotFound,
@@ -150,7 +154,7 @@ private fun PlaybackNavHost(
             android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_SHORT).show()
             return@LaunchedEffect
         }
-        val media = friendsViewModel.party.state.value.party?.media
+        val media = repo.party.state.value.party?.media
         if (media != null) {
             openPartyMedia(media)
         } else {
