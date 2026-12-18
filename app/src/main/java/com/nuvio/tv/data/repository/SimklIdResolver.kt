@@ -2,10 +2,20 @@ package com.nuvio.tv.data.repository
 
 import android.util.Log
 import com.nuvio.tv.data.simkl.SimklApiConfiguration
+import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.longOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
+import java.net.URLEncoder
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Named
@@ -49,11 +59,16 @@ class SimklIdResolver @Inject constructor(
     private val idsCache = ConcurrentHashMap<String, ResolvedIds?>()
     private val episodeCache = ConcurrentHashMap<Long, List<EpisodeMapping>>()
     private val animeSeasonCache = ConcurrentHashMap<String, List<AnimeSeasonEntry>>()
+    private val armNotFoundCache = ConcurrentHashMap.newKeySet<String>()
 
     suspend fun resolveIds(source: String, id: String, contentTypeHint: String? = null): ResolvedIds? {
         val cacheKey = if (contentTypeHint != null) "$source:$id:$contentTypeHint" else "$source:$id"
         idsCache[cacheKey]?.let { return it }
-        if (clientId.isBlank()) return null
+        if (clientId.isBlank()) {
+            return resolveViaArm(source = source, id = id, season = null)?.also {
+                idsCache[cacheKey] = it
+            }
+        }
 
         return try {
             val redirect = resolveViaRedirect(source, id, contentTypeHint) ?: return null
@@ -117,6 +132,13 @@ class SimklIdResolver @Inject constructor(
         season: Int,
         episode: Int
     ): ResolvedIds? {
+        if (clientId.isBlank()) {
+            val cacheKey = "arm:imdb:$imdbId:s$season"
+            idsCache[cacheKey]?.let { return it }
+            return resolveViaArm(source = "imdb", id = imdbId, season = season)?.also {
+                idsCache[cacheKey] = it
+            }
+        }
         val base = resolveIds("imdb", imdbId) ?: return null
         if (base.type != "anime") return base
 
@@ -207,6 +229,37 @@ class SimklIdResolver @Inject constructor(
         }
     }
 
+    private suspend fun resolveViaArm(
+        source: String,
+        id: String,
+        season: Int?
+    ): ResolvedIds? {
+        val cleanId = id.trim()
+        if (cleanId.isEmpty()) return null
+        val armPath = when (source.trim().lowercase()) {
+            "imdb" -> "imdb"
+            "tmdb", "themoviedb" -> "themoviedb"
+            else -> return null
+        }
+        val missKey = "$armPath:$cleanId:${season ?: 0}"
+        if (armNotFoundCache.contains(missKey)) return null
+        val imdbHint = cleanId.takeIf { armPath == "imdb" }
+        return try {
+            val encodedId = URLEncoder.encode(cleanId, "UTF-8")
+            val body = httpGet("$ARM_API_BASE_URL/$armPath?id=$encodedId") ?: return null
+            val resolved = parseArmResolvedIds(body, imdbId = imdbHint, season = season)
+            if (resolved == null) {
+                armNotFoundCache.add(missKey)
+            }
+            resolved
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.d(TAG, "resolveViaArm $source:$cleanId failed: ${e.message}")
+            null
+        }
+    }
+
     @Suppress("BlockingMethodInNonBlockingContext")
     private suspend fun httpGet(url: String): String? {
         return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -222,7 +275,79 @@ class SimklIdResolver @Inject constructor(
 
     companion object {
         private const val TAG = "SimklIdResolver"
+        private const val ARM_API_BASE_URL = "https://arm.haglund.dev/api/v2"
     }
+}
+
+internal fun parseArmResolvedIds(
+    jsonText: String,
+    imdbId: String?,
+    season: Int?
+): SimklIdResolver.ResolvedIds? {
+    val entries = runCatching { Json.parseToJsonElement(jsonText) as? JsonArray }
+        .getOrNull()
+        ?.mapNotNull { it as? JsonObject }
+        ?: return null
+    if (entries.isEmpty()) return null
+
+    val withMalOrAnilist = entries.filter {
+        it.armPositiveId("myanimelist") != null || it.armPositiveId("anilist") != null
+    }
+    val candidates = withMalOrAnilist.ifEmpty {
+        entries.filter { it.armPositiveId("kitsu") != null }
+    }
+    if (candidates.isEmpty()) return null
+
+    fun JsonObject.isTv(): Boolean = armString("media").equals("TV", ignoreCase = true)
+    fun JsonObject.matchesSeason(target: Int): Boolean =
+        armInt("themoviedb-season") == target || armInt("thetvdb-season") == target
+
+    val targetSeason = season?.takeIf { it > 0 }
+    val selected = (if (targetSeason != null) {
+        candidates.firstOrNull { it.isTv() && it.matchesSeason(targetSeason) }
+            ?: candidates.firstOrNull { it.matchesSeason(targetSeason) }
+    } else null)
+        ?: candidates.firstOrNull { it.isTv() && it.matchesSeason(1) }
+        ?: candidates.firstOrNull {
+            it.isTv() &&
+                it.armInt("themoviedb-season") != 0 &&
+                it.armInt("thetvdb-season") != 0
+        }
+        ?: candidates.firstOrNull { it.isTv() }
+        ?: candidates.firstOrNull()
+        ?: return null
+
+    val resolvedImdb = selected.armString("imdb") ?: imdbId?.trim()?.takeIf { it.isNotEmpty() }
+    val resolvedTvdbSeason = selected.armInt("thetvdb-season")?.takeIf { it > 0 }
+        ?: selected.armInt("themoviedb-season")?.takeIf { it > 0 }
+        ?: targetSeason
+
+    return SimklIdResolver.ResolvedIds(
+        simklId = selected.armLong("simkl")?.takeIf { it > 0 } ?: 0L,
+        type = "anime",
+        mal = selected.armPositiveId("myanimelist"),
+        anilist = selected.armPositiveId("anilist"),
+        kitsu = selected.armPositiveId("kitsu"),
+        imdb = resolvedImdb,
+        tvdbSeason = resolvedTvdbSeason
+    )
+}
+
+private fun JsonObject.armPrimitive(key: String): JsonPrimitive? =
+    (this[key] as? JsonPrimitive)?.takeUnless { it is JsonNull }
+
+private fun JsonObject.armString(key: String): String? =
+    armPrimitive(key)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() && !it.equals("null", ignoreCase = true) }
+
+private fun JsonObject.armInt(key: String): Int? = armPrimitive(key)?.intOrNull
+
+private fun JsonObject.armLong(key: String): Long? = armPrimitive(key)?.longOrNull
+
+private fun JsonObject.armPositiveId(key: String): String? {
+    val primitive = armPrimitive(key) ?: return null
+    val numeric = primitive.longOrNull
+    if (numeric != null) return numeric.takeIf { it > 0 }?.toString()
+    return primitive.contentOrNull?.trim()?.takeIf { it.isNotEmpty() && !it.equals("null", ignoreCase = true) }
 }
 
 private data class AnimeSeasonEntry(val simklId: Long, val tvdbSeason: Int)
