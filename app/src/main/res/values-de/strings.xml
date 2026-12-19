@@ -565,6 +565,8 @@
     <string name="auto_skip_recap_sub">Zusammenfassungen automatisch überspringen.</string>
     <string name="auto_skip_outro">Outro / Ending</string>
     <string name="auto_skip_outro_sub">Outros und Anime-Outros automatisch überspringen.</string>
+    <string name="auto_skip_movie_credits">Abspann</string>
+    <string name="auto_skip_movie_credits_sub">Filmabspann automatisch überspringen, Abspannszenen bleiben erhalten.</string>
     <string name="playback_auto_frame_rate">Automatische Bildfrequenz</string>
     <string name="playback_player_internal">Intern</string>
     <string name="playback_player_external">Extern</string>
@@ -1345,6 +1347,8 @@
     <string name="still_watching_threshold_sub">Anzahl automatisch abgespielter Folgen vor Abfrage.</string>
     <string name="skip_intro">Intro überspringen</string>
     <string name="skip_ending">Ende überspringen</string>
+    <string name="skip_movie_credits">Abspann überspringen</string>
+    <string name="skip_to_post_credits">Zur Abspannszene</string>
     <string name="skip_recap">Zusammenfassung überspringen</string>
     <string name="skip_generic">Überspringen</string>
     <string name="display_mode_refresh">Bildwiederholrate</string>

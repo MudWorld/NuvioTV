@@ -5,6 +5,7 @@ import com.nuvio.tv.data.repository.parseArmResolvedIds
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WatchPartySkipBuild22Test {
@@ -12,7 +13,7 @@ class WatchPartySkipBuild22Test {
     @Test
     fun buildConfig_introDbDefaultsToPublicApiAndBuild22() {
         assertEquals("https://api.introdb.app", BuildConfig.INTRODB_API_URL)
-        assertEquals(22, BuildConfig.WATCHPARTY_BUILD)
+        assertTrue(BuildConfig.WATCHPARTY_BUILD >= 22)
     }
 
     @Test

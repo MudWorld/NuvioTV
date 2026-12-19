@@ -13,6 +13,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -22,7 +23,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.SkipNext
@@ -41,15 +41,22 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Border
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
-import androidx.compose.ui.res.stringResource
 import com.nuvio.tv.R
 import com.nuvio.tv.data.repository.SkipInterval
+
+private val SkipChipShape = RoundedCornerShape(10.dp)
+private val SkipChipHeight = 38.dp
+private val SkipChipUnfocusedContainer = Color(0xDA1C1C20)
+private val SkipChipFocusedContainer = Color(0xFAFFFFFF)
 
 /**
  * Skip Intro/Outro/Recap button for the player.
@@ -194,43 +201,75 @@ fun SkipIntroButton(
                     if (it.isFocused) onFocused?.invoke()
                 },
             colors = CardDefaults.colors(
-                containerColor = NuvioPrimitives.neutral875.copy(alpha = 0.85f),
-                focusedContainerColor = NuvioTheme.colors.Secondary
+                containerColor = SkipChipUnfocusedContainer,
+                focusedContainerColor = SkipChipFocusedContainer
             ),
-            shape = CardDefaults.shape(shape = RoundedCornerShape(NuvioTheme.radii.md))
+            border = CardDefaults.border(
+                border = Border(
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
+                    shape = SkipChipShape
+                ),
+                focusedBorder = Border(
+                    border = BorderStroke(1.5.dp, Color.White),
+                    shape = SkipChipShape
+                )
+            ),
+            scale = CardDefaults.scale(focusedScale = 1.02f, pressedScale = 0.98f),
+            shape = CardDefaults.shape(shape = SkipChipShape)
         ) {
-            androidx.compose.foundation.layout.Column(
-                modifier = Modifier.width(IntrinsicSize.Max)
+            val contentColor = if (isFocused) NuvioPrimitives.neutral925 else Color.White
+            val showCountdown = !(controlsVisible || autoHidden || dismissed)
+            val remainingFraction = (1f - progress.value).coerceIn(0f, 1f)
+            val barTrackColor = when {
+                !showCountdown -> Color.Transparent
+                isFocused -> NuvioPrimitives.neutral925.copy(alpha = 0.14f)
+                else -> Color.White.copy(alpha = 0.18f)
+            }
+            val barFillColor = when {
+                !showCountdown -> Color.Transparent
+                isFocused -> NuvioTheme.colors.Secondary
+                else -> Color.White.copy(alpha = 0.78f)
+            }
+            Box(
+                modifier = Modifier
+                    .width(IntrinsicSize.Max)
+                    .height(SkipChipHeight)
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = NuvioTheme.spacing.md),
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(horizontal = 14.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
                         imageVector = Icons.Default.SkipNext,
                         contentDescription = null,
-                        tint = if (isFocused) NuvioTheme.colors.OnSecondary else Color.White,
-                        modifier = Modifier.size(20.dp)
+                        tint = contentColor,
+                        modifier = Modifier.size(16.dp)
                     )
                     Text(
                         text = getSkipLabel(lastType, targetsPostCredits),
-                        color = if (isFocused) NuvioTheme.colors.OnSecondary else Color.White,
-                        fontSize = 14.sp,
-                        modifier = Modifier.padding(start = NuvioTheme.spacing.sm)
+                        color = contentColor,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        modifier = Modifier.padding(start = 8.dp)
                     )
                 }
                 Box(
                     modifier = Modifier
+                        .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .height(NuvioTheme.spacing.xs)
-                        .clip(RoundedCornerShape(bottomStart = NuvioTheme.spacing.md, bottomEnd = NuvioTheme.spacing.md))
-                        .background(Color.White.copy(alpha = if (controlsVisible || autoHidden || dismissed) 0f else 0.15f))
+                        .padding(horizontal = 8.dp)
+                        .height(2.dp)
+                        .clip(RoundedCornerShape(1.dp))
+                        .background(barTrackColor)
                 ) {
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth(progress.value)
-                            .height(NuvioTheme.spacing.xs)
-                            .background(NuvioPrimitives.neutral875.copy(alpha = if (controlsVisible || autoHidden || dismissed) 0f else 0.85f))
+                            .fillMaxWidth(remainingFraction)
+                            .height(2.dp)
+                            .background(barFillColor)
                     )
                 }
             }
